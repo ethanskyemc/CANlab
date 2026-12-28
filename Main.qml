@@ -1,4 +1,4 @@
-// CANlab 0.3 - purple touch monitor, byte history and DBC readout
+// CANlab 0.4 - global search, purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {
@@ -7,7 +7,7 @@ ApplicationWindow {
  width: 1100; height: 720
  visibility: Window.Maximized
  color: "#0e0e16"; title: "Circuit Canyon | CANlab"
- property var snap: ({cells:[],stats:{},ids:[],data:{},points:[],rec:false,total:0,status:"",decoded:""})
+ property var snap: ({hits:{},phase:"idle",cells:[],stats:{},ids:[],data:{},points:[],rec:false,total:0,status:"",decoded:""})
  property var keys: []
  property string selected: ""
  property int col: 1
@@ -28,10 +28,15 @@ ApplicationWindow {
   snap=api.poll(selected,col)
   if (keys.join()!==snap.ids.join()) keys=snap.ids
   if (!selected && snap.ids.length) {selected=snap.ids[0];snap=api.poll(selected,col)}
+  let names=Object.keys(snap.hits)
+  if(names.join()!==results.join())results=names
   graph.requestPaint()
  }
  Component.onCompleted: { api.connectBus("Demo"); refreshView() }
  Timer { interval: 125; running:true; repeat:true; onTriggered: win.refreshView() }
+ property bool hunting:false
+ property var results:[]
+ function act(cmd){api.action(cmd);win.refreshView()}
  property bool frozen:false
  property int bit:7
  property int page:Math.floor(col/8)
@@ -43,10 +48,11 @@ ApplicationWindow {
   x:16;y:12;width:parent.width-32;spacing:8
   Row {
    spacing:8
-   Txt { text:"◢ CANlab";color:purple;font.bold:true;font.pixelSize:22;width:126;height:48 }
-   ComboBox {id:devices;width:125;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
+   Txt { text:"◢ CANlab";color:purple;font.bold:true;font.pixelSize:22;width:112;height:48 }
+   ComboBox {id:devices;width:110;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
    Btn{text:"Scan";enabled:devices.enabled;onClicked:devices.model=api.scan()}
    Btn{text:"Connect";enabled:devices.enabled;onClicked:{active=devices.currentText;selected="";col=0;note="";api.connectBus(active);win.refreshView()}}
+   Btn{text:hunting?"Monitor":"Find bits";accent:hunting;onClicked:hunting=!hunting}
    Btn{text:"DBC";onClicked:api.reload()}
    Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}
    Btn{text:snap.rec?"■ Stop":"● Record";enabled:!frozen||snap.rec;accent:true;onClicked:{frozen=false;note=api.record();win.refreshView()}}
@@ -57,6 +63,7 @@ ApplicationWindow {
    spacing:12;width:parent.width;height:Math.max(334,win.height-266)
    Rectangle {
     id:monitor;width:parent.width-panel.width-12;height:parent.height;color:"#171721";radius:10
+    Item {anchors.fill:parent;visible:!hunting
     TextField{id:search;width:parent.width-20;x:10;y:8;height:40;placeholderText:"Filter hex ID";color:"white";placeholderTextColor:"#a09ab5";background:Rectangle{color:"#262533";radius:6}
      enabled:!frozen;onTextChanged:query=text.trim().toUpperCase().replace(/^0X/,"")}
     Row{x:12;y:55;LabelSmall{text:"CAN ID";width:94}LabelSmall{text:"Hz";width:48}LabelSmall{text:"COUNT";width:80}LabelSmall{text:"DATA   /   HEX"}}
@@ -83,6 +90,34 @@ ApplicationWindow {
          }
         }
        }
+      }
+     }
+    }
+   }
+    Column {
+     visible:hunting;x:10;y:8;width:monitor.width-20;spacing:6
+     Row{spacing:6;enabled:!frozen
+      Btn{text:snap.phase==="idle"?"Learn":"Relearn";accent:snap.phase!=="learn";onClicked:win.act("learn")}
+      Btn{text:"Watch";enabled:snap.phase==="learn"&&snap.eligible>0;accent:enabled;onClicked:win.act("watch")}
+      Btn{text:"Clear";onClicked:win.act("reset")}
+      Btn{text:"Demo switch";visible:active==="Demo";onClicked:win.act("demo")}
+     }
+     Txt{width:parent.width;height:45;wrapMode:Text.Wrap;color:purple;text:snap.phase==="idle"?"Leave inputs steady and tap Learn.":snap.phase==="learn"?"Learning  ·  "+snap.elapsed+" s  ·  "+snap.eligible+" IDs ready. Tap Watch after 5–10 s.":"Watching "+snap.eligible+" IDs  ·  "+results.length+" bits changed. Toggle one input."}
+     LabelSmall{text:"ID                 BYTE / BIT           START → NOW           FLIPS"}
+     ListView{
+      width:parent.width;height:monitor.height-150;clip:true;model:results
+      ScrollBar.vertical:ScrollBar{}
+      delegate:Rectangle{
+       required property string modelData
+       property var hit:snap.hits[modelData]||["",0,0,0,0]
+       width:ListView.view.width;height:46;color:hit[0]===selected&&hit[1]===col&&hit[2]===bit?"#40295e":"#20202d"
+       Row{anchors.verticalCenter:parent.verticalCenter
+        Txt{width:100;text:hit[0];color:purple}
+        Txt{width:124;text:"B"+hit[1]+"  /  "+hit[2]}
+        Txt{width:135;text:hit[3]+"  →  "+(hit[3]^(hit[4]%2));color:hit[4]%2?"#ffdc79":"#79e2cd"}
+        Txt{text:hit[4]}
+       }
+       TapHandler{enabled:!frozen;onTapped:{selected=hit[0];col=hit[1];bit=hit[2];win.refreshView()}}
       }
      }
     }

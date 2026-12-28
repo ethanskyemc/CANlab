@@ -1,10 +1,11 @@
-# CANlab 0.3 - live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.4 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 import sys, datetime
 from pathlib import Path
 import cantools
 from PyQt6.QtCore import QObject, pyqtSlot, QUrl
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine
+from hunt import Hunt
 from engine import Engine, interfaces
 
 root = Path.home()/'CANlabData'
@@ -55,6 +56,18 @@ class Bridge(QObject):
             if key in bus.latest:
                 bus.base[key] = bus.latest[key]
                 bus.activity = {k:v for k,v in bus.activity.items() if k[0]!=key}
+
+    @pyqtSlot(str)
+    def action(self,command):
+        with bus.lock:
+            if command == 'learn':
+                bus.hunt = Hunt('learn')
+            elif command == 'watch':
+                bus.hunt.watch()
+            elif command == 'reset':
+                bus.hunt = Hunt()
+            elif command == 'demo' and bus.name == 'Demo':
+                bus.switch = not bus.switch
 
     @pyqtSlot(str,int,result='QVariantMap')
     def poll(self,key,col):

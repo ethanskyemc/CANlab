@@ -1,4 +1,5 @@
-# CANlab 0.3 - bit transition tracker, initial receive-only SocketCAN and candump writer
+# CANlab 0.4 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
+from hunt import Hunt
 import math, time, socket, struct, pathlib, threading, collections
 
 def interfaces():
@@ -30,6 +31,8 @@ class Engine:
 
     def reset(self):
         self.latest = {}
+        self.hunt = Hunt()
+        self.switch = False
         self.count = collections.Counter()
         self.rate = {}
         self.activity = {}
@@ -61,7 +64,7 @@ class Engine:
                 while not self.stop.wait(.05):
                     t = time.monotonic()
                     for i in range(10):
-                        data = bytes([i, int(120+85*math.sin(t+i)+12*math.sin(5*t)), int(t*3)%256,0,0,0,0,int(t*20)%16])
+                        data = bytes([i, int(120+85*math.sin(t+i)+12*math.sin(5*t)), int(t*3)%256,0,8 if i==3 and self.switch else 0,0,0,int(t*20)%16])
                         self.add('%03X'%(0x120+i),data,'#'+data.hex().upper())
                 return
             with socket.socket(socket.AF_CAN,socket.SOCK_RAW,socket.CAN_RAW) as s:
@@ -80,6 +83,7 @@ class Engine:
         with self.lock:
             if self.file:
                 self.file.write(f'({time.time():.6f}) {self.name} {key}{payload}\n')
+            self.hunt.observe(key,data)
             self.total += 1
             now = time.monotonic()
             self.count[key] += 1
@@ -115,4 +119,4 @@ class Engine:
                 mode = 0 if age>=1 else 3 if burst>=4 and age<.35 else 1 if value else 2
                 diff = i<len(base) and bool((base[i]^v)&(1<<bit))
                 cells.append([value,n,mode,diff,max(0,1-age)])
-        return dict(stats=stats,cells=cells,baseline=key in self.base)
+        return dict(**self.hunt.summary(),stats=stats,cells=cells,baseline=key in self.base)
