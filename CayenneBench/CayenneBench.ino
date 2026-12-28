@@ -1,0 +1,96 @@
+// CANlab CayenneBench 0.5.3 | ESP32 native TWAI, USB telemetry and idle timeout.
+// Bench cluster only. Frame mappings based on InfoX1337's Porsche Cayenne petrol xConnect_link.
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <Arduino.h>
+#include <driver/twai.h>
+// LILYGO T-2CAN, CAN B. Leave the SPI CAN controller unused.
+#define CL_TX 7
+#define CL_RX 6
+static int rpm, kmh, gear, turns;
+static bool ready=false, active=false, identified=false;
+static uint32_t lastData, lastTick;
+static char line[80];
+static unsigned used=0;
+static bool overflow=false;
+
+void sendFrame(unsigned id, byte a=0, byte b=0, byte c=0, byte d=0,
+               byte e=0, byte f=0, byte g=0, byte h=0) {
+  twai_message_t m={};
+  m.identifier=id;
+  m.ss=1;
+  m.data_length_code=8;
+  byte data[]={a,b,c,d,e,f,g,h};
+  memcpy(m.data,data,8);
+  if(twai_transmit(&m,0)!=ESP_OK) active=false;
+}
+
+void renderCluster(){
+  int half=rpm/2, gate=half/400;
+  int low=int(half/1.568627451)-gate*255;
+  byte velocity=byte(kmh*0.611371);
+  byte selector=gear==-2?34:gear==-1?35:gear==0?36:22+16*gear;
+  sendFrame(0x3c0,0,0,3);
+  sendFrame(0x30d);
+  sendFrame(900);
+  sendFrame(776);
+  sendFrame(263,0,0,0,low<14?14:low,gate);
+  sendFrame(259,0,0,0,0,velocity,velocity,0,velocity);
+  sendFrame(915,0,0,0,selector);
+  sendFrame(933);
+  sendFrame(1634,0,0,1);
+  sendFrame(1600,200,0,170,200);
+  sendFrame(867,0,0,((turns&1)?150:0)+((turns&2)?105:0));
+  sendFrame(0x677,0,0x20,78,0,0,0,80);
+  sendFrame(0x5bf);
+}
+
+void command(){
+  if(!strcmp(line,"CANLAB?")){
+    active=false;
+    identified=ready;
+    Serial.println(ready?"CAYENNE-TWAI/1":"ERR TWAI init");
+    return;
+  }
+  if(!strcmp(line,"STOP")){
+    active=identified=false;
+    Serial.println("STOPPED");
+    return;
+  }
+  int r,v,g,t; char extra;
+  if(!identified || sscanf(line,"D %5d %4d %3d %2d%c",&r,&v,&g,&t,&extra)!=4 ||
+     r<0 || r>8000 || v<0 || v>350 || g< -2 || g>8 || t<0 || t>3){
+    active=false; Serial.println("ERR telemetry"); return;
+  }
+  twai_status_info_t state={};
+  if(twai_get_status_info(&state)!=ESP_OK || state.state!=TWAI_STATE_RUNNING ||
+     state.tx_error_counter>=128){
+    active=false; Serial.println("ERR TWAI check bench ACK and wiring"); return;
+  }
+  rpm=r; kmh=v; gear=g; turns=t; lastData=millis(); active=true;
+  Serial.println("OK");
+}
+
+void setup(){
+  Serial.begin(115200);
+  twai_general_config_t cfg=TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)CL_TX,(gpio_num_t)CL_RX,TWAI_MODE_NORMAL);
+  cfg.tx_queue_len=32; cfg.rx_queue_len=0;
+  twai_timing_config_t timing=TWAI_TIMING_CONFIG_500KBITS();
+  twai_filter_config_t filter=TWAI_FILTER_CONFIG_ACCEPT_ALL();
+  ready=twai_driver_install(&cfg,&timing,&filter)==ESP_OK && twai_start()==ESP_OK;
+}
+void loop(){
+  for(int i=0;i<128 && Serial.available();i++){
+    char c=Serial.read();
+    if(c=='\n'){
+      line[used]=0;
+      if(!overflow)command(); else active=false;
+      used=0; overflow=false;
+    }else if(c!='\r'){
+      if(used<sizeof(line)-1)line[used++]=c; else overflow=true;
+    }
+  }
+  uint32_t now=millis();
+  if(active && now-lastData>=500)active=identified=false;
+  if(active && now-lastTick>=20){lastTick=now;renderCluster();}
+  delay(1);
+}

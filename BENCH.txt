@@ -1,0 +1,41 @@
+CANlab 0.5.3 | Cayenne petrol bench playback • LILYGO T-2CAN (ESP32-S3)
+
+Isolated bench only. Never attach this output to a vehicle network. A real
+cluster may accumulate mileage when receiving simulated speed. The included
+synthetic log exercises speed, RPM, gear and both turn requests.
+
+1. Flash CayenneBench/CayenneBench.ino using Arduino IDE with Espressif's
+ESP32 core (compiled with 4.0.0). ESP32S3 Dev Module, Flash Size 16 MB,
+OPI PSRAM, USB Mode Hardware CDC and JTAG, USB CDC On Boot Enabled.
+No MCP2515 library. Alternatively, the merged 16 MB image is for offset
+0x0 on the T-2CAN only. It replaces the entire flash including saved data.
+Use one method. Keep your original firmware backup. Close Serial Monitor.
+
+2. Use the T-2CAN CAN B / TWAI bus only (TX GPIO7, RX GPIO6, 500 kbit/s).
+Connect CAN B high and low to the matching bench cluster CAN inputs.
+Use the cluster's verified bench supply and the board's documented power
+and bus reference connections. Check your connector revision and termination
+before powering. The Mac USB link is for control. No CAN A connection.
+https://wiki.lilygo.cc/products/industrial-series/t-2can/
+https://github.com/Xinyuan-LilyGO/T-2Can
+
+3. Open the 0.5.3 app. Manage connections > Replay > Browse.
+Choose Cayenne-demo.log at 1x. Change Screen only to Cayenne • LilyGO
+T-2CAN. Choose its USB serial port and Channel A, then Play log.
+For dual captures select the channel containing the Silverado HS data.
+Output is opt-in each time you open Connections. Use Stop in Frame monitor
+to end output. Freeze pauses the display only. Pause sends zero values
+until resumed. No data for 500 ms stops new transmissions from the board.
+A stopped stream does not shut off cluster power or guarantee needle reset.
+
+The mapping uses Silverado_2015_HSCAN_v0.4.0 signal definitions:
+0C9 EngineRPM, 3E9 SpeedChannelA (proxy km/h), 140 turn requests,
+1F5 GearCandidate (unconfirmed, 1–8 only, defaults to neutral).
+It is a fixed Silverado profile, independent of active.dbc. Unknown frames
+are never forwarded. Other captures require compatible signal layouts.
+Fuel, temperature, backlight and ignition are not live replay channels.
+The xConnect speed multiplier and RPM formula are preserved for initial
+bench calibration. Gear and turn requests may differ from physical lamps.
+Cluster buttons and SimHub serial protocol are not implemented.
+This is alternate firmware, not a modification to the original sketch.
+The sketch references InfoX1337's 2024 xConnect SimHub adaptation, GPLv3+.

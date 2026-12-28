@@ -78,6 +78,7 @@ ApplicationWindow {
    Btn{text:"Connections";enabled:!snap.rec;onClicked:manager()}
    Selector{id:channelBox;width:120;height:48;model:["All","A","B"];onCurrentIndexChanged:if(currentIndex>=0)search.text=filters[currentIndex]}
    Btn{visible:active==="Replay";text:snap.paused?"Play":"Pause";onClicked:api.pauseReplay()}
+   Btn{visible:active==="Replay";text:"Stop";onClicked:{frozen=false;api.stopPlayback();refreshView()}}
    Selector{width:148;height:48;model:choices;currentIndex:Math.max(0,choices.indexOf(plotMode));onActivated:plotMode=currentText}
    Btn{text:"DBC";onClicked:api.reload()}
    Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}

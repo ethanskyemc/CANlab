@@ -1,4 +1,4 @@
-// CANlab 0.5.2 | Dual input manager and offline log playback
+// CANlab 0.5.3 | Dual input manager and offline log playback
 import QtQuick
 import QtQuick.Controls
 Popup {
@@ -28,6 +28,7 @@ Popup {
   first.restore(pair[0]);second.restore(pair[1]||["Off","",""])
  }
  onOpened:{
+  output.currentIndex=0
   saved=api.presets();warning.text="";refresh()
   if(saved["@last"])restore(saved["@last"])
  }
@@ -86,12 +87,22 @@ Popup {
   }
   Channel{id:first}
   Channel{id:second;second:true;visible:!first.replay&&first.kind!=="Demo"}
+  Column{visible:first.replay;spacing:6
+   Row{spacing:8
+    Selector{id:output;width:225;model:["Screen only","Cayenne • LilyGO T-2CAN"]}
+    Selector{id:device;visible:output.currentIndex===1;width:315;model:linkPopup.ports}
+    Selector{id:source;visible:output.currentIndex===1;width:160;model:["Channel A","Channel B"]}
+   }
+   LabelText{visible:output.currentIndex===1;text:"Silverado HS-CAN → Cayenne petrol   •   Isolated bench CAN B only";color:"#ffcd81"}
+  }
   LabelText{id:warning;color:"#ff9ba8";height:28}
   Row{spacing:12
    Button{height:44;text:first.replay?"Play log":"Connect";onClicked:{
     let config=[first.config()]
     if(second.visible&&second.kind!=="Off")config.push(second.config())
-    warning.text=api.configure(JSON.stringify(config))
+    let request=config.slice()
+    if(first.replay&&output.currentIndex===1)request.push(["Cayenne",device.currentText,source.currentIndex?"B":"A"])
+    warning.text=api.configure(JSON.stringify(request))
     if(!warning.text){api.savePreset("@last",JSON.stringify(config));host.connected(first.kind);linkPopup.close()}
    }}
    Button{height:44;text:"Rescan";onClicked:linkPopup.refresh()}

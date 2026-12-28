@@ -1,4 +1,4 @@
-# CANlab 0.5.2 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.5.3 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
 import threading, os, sys, datetime, json, time
 from pathlib import Path
@@ -82,6 +82,12 @@ class Bridge(QObject):
             if bus.file:
                 return 'Stop recording first'
             configs=json.loads(raw)
+            target=None
+            if len(configs)==2 and configs[1][0]=='Cayenne':
+                _,port,channel=configs.pop()
+                if configs[0][0]!='Replay' or channel not in ('A','B') or port not in self.serialPorts():
+                    return 'Choose the CayenneBench USB port and replay channel'
+                target=(port,channel)
             for kind,addr,port in configs:
                 if kind=='Kvaser Mac' and (addr not in self.devices or not port.isdigit() or not 1<=int(port)<=1000000):
                     return 'Select a detected Kvaser channel and a bitrate in bit/s'
@@ -96,11 +102,19 @@ class Bridge(QObject):
             if len(configs)==2 and (configs[0][1:]==configs[1][1:] or
                     (configs[0][:2]==configs[1][:2] and configs[0][0] in ('USB SLCAN','Kvaser Mac'))):
                 return 'Choose different endpoints'
-            bus.configure(configs)
+            if target:
+                bus.configure(configs,target)
+            else:
+                bus.configure(configs)
             self.reload()
             return ''
         except Exception as exc:
             return str(exc)
+
+    @pyqtSlot()
+    def stopPlayback(self):
+        if bus.name=='Replay':
+            bus.stop.set()
 
     @pyqtSlot()
     def pauseReplay(self):
@@ -193,11 +207,11 @@ class Bridge(QObject):
                 decoded = 'No matching decode'
         return dict(**extra,signals=signals,changed=changed,paused=bus.pause.is_set(),
                     links='   '.join(f'{ch}  {cfg[0]} • {bus.states.get(ch,"")}' for ch,cfg in zip('AB',bus.config)),recent=[[datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S.%f')[:-3],k,'Extended' if len(k.split(":")[-1])==8 else 'Standard',d.hex(' ').upper()] for t,k,d in recent],ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
-                    points=points,total=total,rec=rec,status=bus.error or self.note,decoded=decoded)
+                    points=points,total=total,rec=rec,status=bus.error or (bus.states.get("A","") if bus.name=="Replay" else self.note),decoded=decoded)
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.5.2')
+app.setApplicationVersion('0.5.3')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)

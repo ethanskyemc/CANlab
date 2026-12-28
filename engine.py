@@ -60,10 +60,11 @@ class Engine:
     def start(self,name):
         self.configure([('Demo' if name=='Demo' else 'SocketCAN',name,'')])
 
-    def configure(self,configs):
+    def configure(self,configs,target=None):
         self.close()
         self.reset()
         self.config=configs
+        self.target=target
         self.name='Demo' if configs[0][0]=='Demo' else 'Replay' if configs[0][0]=='Replay' else 'Capture'
         self.error=''
         for ch,cfg in zip('AB',configs):
@@ -78,8 +79,18 @@ class Engine:
             self.add(channel+':'+key,data,payload)
         try:
             if cfg[0]=='Replay':
-                replay(cfg[1],float(cfg[2]),self.stop,self.pause,emit)
-                self.states[ch]='Finished'
+                if self.target:
+                    from cluster import Cluster
+                    device=Cluster(*self.target,self.stop,self.pause)
+                    self.states[ch]='Checking CayenneBench USB'
+                    def forward(channel,key,data,payload):
+                        emit(channel,key,data,payload)
+                        device.observe(channel,key,data)
+                        self.states[ch]='Cayenne • '+str(device.count)+' USB updates'
+                    device.play(lambda:replay(cfg[1],float(cfg[2]),self.stop,self.pause,forward))
+                else:
+                    replay(cfg[1],float(cfg[2]),self.stop,self.pause,emit)
+                self.states[ch]='Stopped' if self.stop.is_set() else 'Finished'
                 return
             if cfg[0]=='Kvaser Mac':
                 from mac_adapter import receive
