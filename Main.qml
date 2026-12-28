@@ -1,4 +1,4 @@
-// CANlab 0.2 - purple touch monitor, byte history and DBC readout
+// CANlab 0.3 - purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {
@@ -7,7 +7,7 @@ ApplicationWindow {
  width: 1100; height: 720
  visibility: Window.Maximized
  color: "#0e0e16"; title: "Circuit Canyon | CANlab"
- property var snap: ({ids:[],data:{},points:[],rec:false,total:0,status:"",decoded:""})
+ property var snap: ({cells:[],stats:{},ids:[],data:{},points:[],rec:false,total:0,status:"",decoded:""})
  property var keys: []
  property string selected: ""
  property int col: 1
@@ -24,69 +24,107 @@ ApplicationWindow {
   background: Rectangle { radius: 8; color: btn.down?"#7652b2":btn.accent?win.purple:"#272634" }
  }
  function refreshView() {
+  if(frozen)return
   snap=api.poll(selected,col)
   if (keys.join()!==snap.ids.join()) keys=snap.ids
-  if (!selected && snap.ids.length) selected=snap.ids[0]
+  if (!selected && snap.ids.length) {selected=snap.ids[0];snap=api.poll(selected,col)}
   graph.requestPaint()
  }
  Component.onCompleted: { api.connectBus("Demo"); refreshView() }
  Timer { interval: 125; running:true; repeat:true; onTriggered: win.refreshView() }
+ property bool frozen:false
+ property int bit:7
+ property int page:Math.floor(col/8)
+ property var cell:snap.cells[col*8+7-bit]||[]
+ property string query:""
+ minimumWidth:950; minimumHeight:580
+ component LabelSmall: Text { font.pixelSize:13; color:"#a9a7be"; verticalAlignment:Text.AlignVCenter }
  Column {
-  x:20; y:18; width:parent.width-40; spacing:12
+  x:16;y:12;width:parent.width-32;spacing:8
   Row {
-   spacing:10
-   Txt { text:"◢ CANlab"; color:purple; font.bold:true; font.pixelSize:24; width:145; height:48 }
-   ComboBox { id: devices; model:api.scan(); width:145; height:48; enabled:!snap.rec }
-   Btn { text:"Scan"; enabled:!snap.rec; onClicked:devices.model=api.scan() }
-   Btn { text:"Connect"; enabled:!snap.rec; onClicked:{active=devices.currentText;selected="";note="";api.connectBus(active);win.refreshView()} }
-   Btn { text:"Reload DBC"; onClicked:api.reload() }
-   Btn { text:snap.rec?"■ Stop":"● Record"; accent:true; onClicked:{note=api.record();win.refreshView()} }
+   spacing:8
+   Txt { text:"◢ CANlab";color:purple;font.bold:true;font.pixelSize:22;width:126;height:48 }
+   ComboBox {id:devices;width:125;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
+   Btn{text:"Scan";enabled:devices.enabled;onClicked:devices.model=api.scan()}
+   Btn{text:"Connect";enabled:devices.enabled;onClicked:{active=devices.currentText;selected="";col=0;note="";api.connectBus(active);win.refreshView()}}
+   Btn{text:"DBC";onClicked:api.reload()}
+   Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}
+   Btn{text:snap.rec?"■ Stop":"● Record";enabled:!frozen||snap.rec;accent:true;onClicked:{frozen=false;note=api.record();win.refreshView()}}
+   Btn{text:visibility===Window.FullScreen?"Window":"Full screen";onClicked:win.visibility=win.visibility===Window.FullScreen?Window.Maximized:Window.FullScreen}
   }
-  Txt { width:parent.width; elide:Text.ElideRight; text:(active==="Demo"?"SIMULATED":active)+"     /     "+snap.total+" frames     /     "+snap.status+"     "+note; color:"#84e0d3" }
-  Rectangle {
-   width:parent.width; height:Math.max(130,win.height-365); color:"#171721"; radius:10
-   ListView {
-    id: list; anchors.fill:parent; clip:true; model:win.keys
-    ScrollBar.vertical: ScrollBar {}
-    delegate: Rectangle {
-     required property string modelData
-     width:list.width; height:52
-     color:selected===modelData?"#33264e":"transparent"
-     Txt { x:14; height:52; text:modelData; color:purple; font.family:"monospace" }
-     Flickable {
-      x:112; width:parent.width-124; height:52; clip:true; contentWidth:bytes.width
-      Row {
-       id:bytes
-       property var values:(win.snap.data[key]||"").split(" ").filter(function(x){return x.length})
-       Repeater {
-        model:bytes.values.length
-        delegate: Rectangle {
-         required property int index
-         width:Math.max(52,Math.min(88,(list.width-124)/8)); height:52
-         color:selected===frameId && col===index?"#8053c8":"transparent"
-         property string frameId: bytes.key
-         Txt { anchors.centerIn:parent; text:bytes.values[index]||""; font.family:"monospace"; font.pixelSize:18 }
-         TapHandler { onTapped:{selected=frameId;col=index;win.refreshView()} }
+  Txt{height:25;width:parent.width;elide:Text.ElideRight;color:snap.rec?"#ff8499":"#79e2cd";text:(snap.rec?"● REC    ":"")+(frozen?"FROZEN  ·  capture continues    ":"")+active+"    /    "+snap.total+" frames    /    "+snap.ids.length+" IDs    /    "+snap.status+"    "+note}
+  Row {
+   spacing:12;width:parent.width;height:Math.max(334,win.height-266)
+   Rectangle {
+    id:monitor;width:parent.width-panel.width-12;height:parent.height;color:"#171721";radius:10
+    TextField{id:search;width:parent.width-20;x:10;y:8;height:40;placeholderText:"Filter hex ID";color:"white";placeholderTextColor:"#a09ab5";background:Rectangle{color:"#262533";radius:6}
+     enabled:!frozen;onTextChanged:query=text.trim().toUpperCase().replace(/^0X/,"")}
+    Row{x:12;y:55;LabelSmall{text:"CAN ID";width:94}LabelSmall{text:"Hz";width:48}LabelSmall{text:"COUNT";width:80}LabelSmall{text:"DATA   /   HEX"}}
+    ListView {
+     id:list;y:78;width:parent.width;height:parent.height-y;clip:true;model:query?keys.filter(k=>k.includes(query)):keys
+     ScrollBar.vertical:ScrollBar{}
+     delegate:Rectangle {
+      id:line;required property string modelData
+      width:list.width;height:46;color:selected===modelData?"#382852":"transparent"
+      property var nums:snap.stats[modelData]||[0,0]
+      Row{x:12;height:46
+       Txt{text:line.modelData;color:purple;width:94;height:46;font.family:"monospace"}
+       Txt{text:line.nums[0];width:48;height:46}
+       Txt{text:line.nums[1];width:80;height:46}
+      }
+      TapHandler{enabled:!frozen;onTapped:{selected=line.modelData;col=0;win.refreshView()}}
+      Flickable{
+       x:234;width:parent.width-x-8;height:46;clip:true;contentWidth:bytes.width
+       Row{id:bytes;property var vals:(snap.data[line.modelData]||"").split(" ")
+        Repeater{model:bytes.vals.length
+         delegate:Rectangle{required property int index;width:Math.max(37,(list.width-242)/8);height:46;color:selected===line.modelData&&col===index?"#8051bf":"transparent"
+          Txt{anchors.centerIn:parent;text:bytes.vals[index]||"";font.family:"monospace"}
+          MouseArea{anchors.fill:parent;enabled:!frozen;onClicked:{selected=line.modelData;col=index;win.refreshView()}}
+         }
         }
        }
-       property string key: modelData
       }
      }
     }
    }
-  }
-  Txt { text:(selected?"0x"+selected+"    /    B"+col+"    /    "+(snap.points.length?snap.points[snap.points.length-1]:"—"):"Waiting for frames")+"     ·     Last 180 samples"; color:purple }
-  Canvas {
-   id:graph; width:parent.width; height:130
-   onPaint:{
-    let g=getContext("2d"); g.fillStyle="#171721"; g.fillRect(0,0,width,height)
-    g.fillStyle="#302c40"
-    for(let j=1;j<12;j++)g.fillRect(j*width/12,0,1,height)
-    g.beginPath(); g.lineWidth=2; g.strokeStyle="#bd94ff"
-    for(let i=0;i<snap.points.length;i++)g.lineTo(width*(180-snap.points.length+i)/180,height-4-snap.points[i]*(height-8)/255)
-    g.stroke()
+   Rectangle{
+    id:panel;width:Math.max(390,Math.min(640,parent.width*.41));height:parent.height;color:"#191824";radius:10
+    Row{x:10;y:5;spacing:6
+     Txt{text:"0x"+selected;color:purple;width:111;height:44;font.bold:true}
+     Btn{text:"Set baseline";enabled:!!selected&&!frozen;onClicked:{api.baseline(selected);win.refreshView()}}
+     Btn{text:"‹";width:44;enabled:page>0&&!frozen;onClicked:{col=(page-1)*8;win.refreshView()}}
+     Btn{text:"›";width:44;enabled:snap.cells.length>(page+1)*64&&!frozen;onClicked:{col=(page+1)*8;win.refreshView()}}
+    }
+    Row{x:48;y:55;Repeater{model:8;LabelSmall{required property int index;text:7-index;width:(panel.width-56)/8;horizontalAlignment:Text.AlignHCenter}}}
+    Grid{x:8;y:76;columns:9
+     Repeater{model:72
+      delegate:Rectangle{
+       id:tile;required property int index
+       property int b:page*8+Math.floor(index/9)
+       property int pos:8-index%9
+       property var info:pos===8?[]:(snap.cells[b*8+7-pos]||[])
+       width:pos===8?40:(panel.width-56)/8;height:(panel.height-128)/8;color:"transparent"
+       Rectangle{anchors.fill:parent;anchors.margins:2;radius:5
+        color:!tile.info.length?"transparent":tile.info[0]?"#553c7d":"#272636"
+        border.width:tile.info[3]?3:1;border.color:tile.info[3]?"#ffdc79":tile.b===col&&tile.pos===bit?"white":"transparent"
+        Rectangle{anchors.fill:parent;anchors.margins:3;radius:3;color:["transparent","#16735e","#a33759","#235dae"][tile.info[2]||0];opacity:tile.info[4]||0}
+        Txt{anchors.centerIn:parent;font.pixelSize:15;text:tile.pos===8?"B"+tile.b:tile.info.length?tile.info[0]:"";color:tile.pos===8?purple:"white"}
+        TapHandler{enabled:tile.info.length>0&&!frozen;onTapped:{col=tile.b;bit=tile.pos;win.refreshView()}}
+       }
+      }
+     }
+    }
+    Row{x:12;y:parent.height-43;spacing:14
+     LabelSmall{text:"↑ Rise";color:"#56e4b8"}LabelSmall{text:"↓ Fall";color:"#ff859f"}LabelSmall{text:"Rapid";color:"#78b4ff"}LabelSmall{text:"≠ Baseline";color:"#ffdc79"}LabelSmall{text:"High";color:purple}
+    }
    }
   }
-  Txt { width:parent.width; wrapMode:Text.Wrap; text:snap.decoded||"Tap a byte to chart it.   •   Logs and active.dbc live in ~/CANlabData" }
+  Txt{color:purple;text:"B"+col+"  ·  bit "+bit+"     /     "+(cell.length?cell[1]+" flips":"—")+"     /     "+(snap.baseline?"Baseline set":"Since connect")+"          Byte history   ·   180 samples"}
+  Canvas{id:graph;width:parent.width;height:88
+   onPaint:{let g=getContext("2d");g.fillStyle="#181724";g.fillRect(0,0,width,height);g.beginPath();g.strokeStyle="#bd94ff";g.lineWidth=2
+    for(let i=0;i<snap.points.length;i++)g.lineTo(width*(180-snap.points.length+i)/180,height-4-snap.points[i]*(height-8)/255)
+    g.stroke()}
+  }
+  Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
  }
 }

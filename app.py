@@ -1,4 +1,4 @@
-# CANlab 0.2 - initial Qt bridge and automatic DBC loading
+# CANlab 0.3 - live bit inspector, initial Qt bridge and automatic DBC loading
 import sys, datetime
 from pathlib import Path
 import cantools
@@ -49,9 +49,17 @@ class Bridge(QObject):
                 bus.file = None
                 return str(e)
 
+    @pyqtSlot(str)
+    def baseline(self,key):
+        with bus.lock:
+            if key in bus.latest:
+                bus.base[key] = bus.latest[key]
+                bus.activity = {k:v for k,v in bus.activity.items() if k[0]!=key}
+
     @pyqtSlot(str,int,result='QVariantMap')
     def poll(self,key,col):
         with bus.lock:
+            extra = bus.inspect(key,col)
             frames = bus.latest.copy()
             points = [d[col] for d in bus.hist.get(key,()) if col<len(d)]
             total = bus.total
@@ -64,7 +72,7 @@ class Bridge(QObject):
                     decoded = msg.name+'   '+ '   '.join(f'{k}: {v}' for k,v in msg.decode(frames[key]).items())
             except Exception:
                 decoded = 'No matching decode'
-        return dict(ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
+        return dict(**extra,ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
                     points=points,total=total,rec=rec,status=bus.error or self.note,decoded=decoded)
 
 app = QGuiApplication(sys.argv)

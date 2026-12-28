@@ -1,4 +1,4 @@
-# CANlab 0.2 - initial receive-only SocketCAN and candump writer
+# CANlab 0.3 - bit transition tracker, initial receive-only SocketCAN and candump writer
 import math, time, socket, struct, pathlib, threading, collections
 
 def interfaces():
@@ -30,6 +30,10 @@ class Engine:
 
     def reset(self):
         self.latest = {}
+        self.count = collections.Counter()
+        self.rate = {}
+        self.activity = {}
+        self.base = {}
         self.total = 0
         self.hist = collections.defaultdict(lambda:collections.deque(maxlen=180))
         self.stop = threading.Event()
@@ -77,5 +81,38 @@ class Engine:
             if self.file:
                 self.file.write(f'({time.time():.6f}) {self.name} {key}{payload}\n')
             self.total += 1
+            now = time.monotonic()
+            self.count[key] += 1
+            self.rate.setdefault(key, collections.deque(maxlen=20000)).append(now)
+            old = self.latest.get(key, b'')
+            if old != data:
+                for i,(a,b) in enumerate(zip(old,data)):
+                    mask = a ^ b
+                    while mask:
+                        bit = mask.bit_length()-1
+                        mask ^= 1 << bit
+                        pair = (key,8*i+bit)
+                        n,last,burst = self.activity.get(pair,(0,-10,0))
+                        self.activity[pair] = (n+1,now,burst+1 if now-last<.25 else 1)
             self.latest[key] = data
             self.hist[key].append(data)
+
+    def inspect(self,key,col):
+        now = time.monotonic()
+        data = self.latest.get(key,b'')
+        base = self.base.get(key,b'')
+        stats = {}
+        for name,q in self.rate.items():
+            while q and q[0] <= now-1:
+                q.popleft()
+            stats[name] = [len(q),self.count[name]]
+        cells = []
+        for i,v in enumerate(data):
+            for bit in reversed(range(8)):
+                n,last,burst = self.activity.get((key,8*i+bit),(0,-10,0))
+                value = (v>>bit)&1
+                age = now-last
+                mode = 0 if age>=1 else 3 if burst>=4 and age<.35 else 1 if value else 2
+                diff = i<len(base) and bool((base[i]^v)&(1<<bit))
+                cells.append([value,n,mode,diff,max(0,1-age)])
+        return dict(stats=stats,cells=cells,baseline=key in self.base)
