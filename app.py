@@ -1,4 +1,4 @@
-# CANlab 0.5.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.5.2 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
 import threading, os, sys, datetime, json, time
 from pathlib import Path
@@ -90,7 +90,7 @@ class Bridge(QObject):
                 if kind=='Replay':
                     if not Path(addr).is_file() or float(port) not in (.25,.5,1,2,4):
                         return 'Choose a log and playback speed'
-                elif kind not in ('SocketCAN','Demo'):
+                elif kind in ('WiCAN Pro','WiCAN GMLAN','USB SLCAN'):
                     if not addr or not 0<int(port)<=(4000000 if kind=='USB SLCAN' else 65535):
                         return 'Check address and port or baud rate'
             if len(configs)==2 and (configs[0][1:]==configs[1][1:] or
@@ -197,7 +197,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.5.1')
+app.setApplicationVersion('0.5.2')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -217,7 +217,19 @@ if '--smoke-test' in sys.argv:
             assert bridge.presets()['smoke'][0][1]=='0'
             assert bridge.poll('A:123',0,'Byte')['total']>0
             assert not bridge.scanError,bridge.scanError
-            print('Demo and profile OK',flush=True)
+            # Exercise the real connection form validator without opening a vehicle bus.
+            check=Bridge()
+            check.devices=['0']
+            calls=[]
+            bus.configure=calls.append
+            for rate in ('50000','125000','250000','500000','1000000'):
+                pair=[['Kvaser Mac','0',rate],['WiCAN Pro','192.168.0.10','3333']]
+                assert check.configure(json.dumps(pair))==''
+                assert calls[-1]==pair
+            for invalid in (['WiCAN Pro','localhost','500000'],['Kvaser Mac','0','1000001'],['Kvaser Mac','0','0']):
+                assert check.configure(json.dumps([invalid]))
+            assert len(calls)==5
+            print('Demo, profile and bitrate validation OK',flush=True)
             app.exit(0)
         except Exception as exc:
             traceback.print_exc()
