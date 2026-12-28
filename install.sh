@@ -1,5 +1,5 @@
 #!/bin/bash
-# CANlab 0.4 - install native desktop dependencies and launcher
+# CANlab 0.4.1 - install native desktop dependencies and launcher
 set -eu
 cd "$(dirname "$0")"
 . /etc/os-release

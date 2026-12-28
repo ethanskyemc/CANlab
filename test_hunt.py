@@ -1,4 +1,4 @@
-# CANlab 0.4 | Global search regression tests
+# CANlab 0.4.1 | Global search regression tests
 from hunt import Hunt
 h=Hunt('learn')
 for n in (0,1,0):

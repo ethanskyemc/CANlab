@@ -1,4 +1,4 @@
-// CANlab 0.4 - global search, purple touch monitor, byte history and DBC readout
+// CANlab 0.4.1 - global search, purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {
@@ -42,7 +42,7 @@ ApplicationWindow {
  property int page:Math.floor(col/8)
  property var cell:snap.cells[col*8+7-bit]||[]
  property string query:""
- minimumWidth:950; minimumHeight:580
+ minimumWidth:1020; minimumHeight:580
  component LabelSmall: Text { font.pixelSize:13; color:"#a9a7be"; verticalAlignment:Text.AlignVCenter }
  Column {
   x:16;y:12;width:parent.width-32;spacing:8
@@ -55,7 +55,8 @@ ApplicationWindow {
    Btn{text:hunting?"Monitor":"Find bits";accent:hunting;onClicked:hunting=!hunting}
    Btn{text:"DBC";onClicked:api.reload()}
    Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}
-   Btn{text:snap.rec?"■ Stop":"● Record";enabled:!frozen||snap.rec;accent:true;onClicked:{frozen=false;note=api.record();win.refreshView()}}
+   Btn{text:snap.rec?"■ Stop":"● Record";enabled:!frozen||snap.rec;accent:true;onClicked:{frozen=false;if(!snap.rec)studio.stageFields();note=api.record();win.refreshView()}}
+   Btn{text:"Capture";accent:true;onClicked:{frozen=false;win.refreshView();studio.visible=true}}
    Btn{text:visibility===Window.FullScreen?"Window":"Full screen";onClicked:win.visibility=win.visibility===Window.FullScreen?Window.Maximized:Window.FullScreen}
   }
   Txt{height:25;width:parent.width;elide:Text.ElideRight;color:snap.rec?"#ff8499":"#79e2cd";text:(snap.rec?"● REC    ":"")+(frozen?"FROZEN  ·  capture continues    ":"")+active+"    /    "+snap.total+" frames    /    "+snap.ids.length+" IDs    /    "+snap.status+"    "+note}
@@ -162,4 +163,5 @@ ApplicationWindow {
   }
   Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
  }
+ Capture { id:studio;anchors.fill:parent;visible:false;host:win }
 }

@@ -1,9 +1,10 @@
-# CANlab 0.4 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.4.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+from lab import Lab
 import sys, datetime
 from pathlib import Path
 import cantools
 from PyQt6.QtCore import QObject, pyqtSlot, QUrl
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 from hunt import Hunt
 from engine import Engine, interfaces
@@ -37,18 +38,7 @@ class Bridge(QObject):
 
     @pyqtSlot(result=str)
     def record(self):
-        with bus.lock:
-            try:
-                if bus.file:
-                    bus.file.close()
-                    bus.file = None
-                    return 'Saved in ~/CANlabData'
-                path = root/(bus.name+datetime.datetime.now().strftime('-%Y%m%d-%H%M%S-%f.log'))
-                bus.file = path.open('x')
-                return path.name
-            except Exception as e:
-                bus.file = None
-                return str(e)
+        return lab.record()
 
     @pyqtSlot(str)
     def baseline(self,key):
@@ -88,9 +78,11 @@ class Bridge(QObject):
         return dict(**extra,ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
                     points=points,total=total,rec=rec,status=bus.error or self.note,decoded=decoded)
 
-app = QGuiApplication(sys.argv)
+app = QApplication(sys.argv)
 ui = QQmlApplicationEngine()
 bridge = Bridge()
+lab=Lab(root,bus,bridge)
+ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
 ui.load(QUrl.fromLocalFile(str(Path('Main.qml').resolve())))
 if not ui.rootObjects():
@@ -98,4 +90,5 @@ if not ui.rootObjects():
 try:
     sys.exit(app.exec())
 finally:
+    if lab.stream: lab.record()
     bus.close()

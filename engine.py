@@ -1,4 +1,4 @@
-# CANlab 0.4 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
+# CANlab 0.4.1 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
 from hunt import Hunt
 import math, time, socket, struct, pathlib, threading, collections
 
