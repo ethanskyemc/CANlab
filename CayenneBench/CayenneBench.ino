@@ -1,4 +1,4 @@
-// CANlab CayenneBench 0.5.3 | ESP32 native TWAI, USB telemetry and idle timeout.
+// CANlab CayenneBench 0.5.4 | ESP32 native TWAI, USB telemetry and idle timeout.
 // Bench cluster only. Frame mappings based on InfoX1337's Porsche Cayenne petrol xConnect_link.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <Arduino.h>
@@ -7,6 +7,7 @@
 #define CL_TX 7
 #define CL_RX 6
 static int rpm, kmh, gear, turns;
+static esp_err_t initResult=ESP_FAIL;
 static bool ready=false, active=false, identified=false;
 static uint32_t lastData, lastTick;
 static char line[80];
@@ -48,7 +49,8 @@ void command(){
   if(!strcmp(line,"CANLAB?")){
     active=false;
     identified=ready;
-    Serial.println(ready?"CAYENNE-TWAI/1":"ERR TWAI init");
+    if(ready)Serial.println("CAYENNE-TWAI/1");
+    else Serial.printf("ERR TWAI init %s\n",esp_err_to_name(initResult));
     return;
   }
   if(!strcmp(line,"STOP")){
@@ -73,10 +75,12 @@ void command(){
 void setup(){
   Serial.begin(115200);
   twai_general_config_t cfg=TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)CL_TX,(gpio_num_t)CL_RX,TWAI_MODE_NORMAL);
-  cfg.tx_queue_len=32; cfg.rx_queue_len=0;
+  cfg.tx_queue_len=32; cfg.rx_queue_len=16; // A nonempty RX queue is mandatory even for output only.
   twai_timing_config_t timing=TWAI_TIMING_CONFIG_500KBITS();
   twai_filter_config_t filter=TWAI_FILTER_CONFIG_ACCEPT_ALL();
-  ready=twai_driver_install(&cfg,&timing,&filter)==ESP_OK && twai_start()==ESP_OK;
+  initResult=twai_driver_install(&cfg,&timing,&filter);
+  if(initResult==ESP_OK)initResult=twai_start();
+  ready=initResult==ESP_OK;
 }
 void loop(){
   for(int i=0;i<128 && Serial.available();i++){
@@ -88,6 +92,10 @@ void loop(){
     }else if(c!='\r'){
       if(used<sizeof(line)-1)line[used++]=c; else overflow=true;
     }
+  }
+  if(ready){
+    twai_message_t ignored;
+    for(int n=0;n<16 && twai_receive(&ignored,0)==ESP_OK;n++){}
   }
   uint32_t now=millis();
   if(active && now-lastData>=500)active=identified=false;

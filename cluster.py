@@ -1,4 +1,4 @@
-# CANlab 0.5.3 | Replay-only USB telemetry for a dedicated Cayenne bench cluster
+# CANlab 0.5.4 | Replay-only USB telemetry for a dedicated Cayenne bench cluster
 import threading
 import time
 import serial
@@ -59,14 +59,20 @@ class Cluster:
     def play(self,run):
         with serial.Serial(self.port,115200,timeout=.25,write_timeout=.3) as link:
             self.link=link
-            for _ in range(16):
+            last=""
+            for _ in range(24):
                 if self.stop.is_set():
                     return
                 link.write(b'CANLAB?\n')
-                if link.readline().strip()==b'CAYENNE-TWAI/1':
+                reply=link.readline().strip()
+                if reply==b'CAYENNE-TWAI/1':
                     break
+                if reply:
+                    last=reply.decode('ascii','replace')[:100]
+                if reply.startswith(b'ERR TWAI init'):
+                    raise OSError(last+' • Flash CayenneBench 0.5.4 or check TWAI pins')
             else:
-                raise OSError('No CayenneBench handshake. Check firmware and port.')
+                raise OSError(self.port+' • '+(last or 'No USB reply. Check CDC On Boot and firmware.'))
             link.reset_input_buffer()
             worker=threading.Thread(target=self.pump,daemon=True)
             worker.start()

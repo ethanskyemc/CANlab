@@ -1,4 +1,4 @@
-// CANlab 0.5.3 | Dual input manager and offline log playback
+// CANlab 0.5.4 | Dual input manager and offline log playback
 import QtQuick
 import QtQuick.Controls
 Popup {

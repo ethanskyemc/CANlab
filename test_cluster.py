@@ -30,3 +30,20 @@ class TestCluster(unittest.TestCase):
             serial.write.assert_any_call(b'D 2000 0 0 0\n')
             serial.write.assert_called_with(b'STOP\n')
             bus.close()
+
+    def test_init_failure_is_reported(self):
+        with patch('cluster.serial.Serial') as port:
+            link=port.return_value.__enter__.return_value
+            link.readline.return_value=b'ERR TWAI init ESP_ERR_INVALID_ARG\r\n'
+            device=Cluster('usb','A',threading.Event(),threading.Event())
+            with self.assertRaisesRegex(OSError,'ERR TWAI init ESP_ERR_INVALID_ARG'):
+                device.play(lambda:self.fail('unexpected playback'))
+            link.write.assert_called_once_with(b'CANLAB?\n')
+
+    def test_silent_port(self):
+        with patch('cluster.serial.Serial') as port:
+            link=port.return_value.__enter__.return_value
+            link.readline.return_value=b''
+            device=Cluster('usb','A',threading.Event(),threading.Event())
+            with self.assertRaisesRegex(OSError,'No USB reply'):
+                device.play(lambda:self.fail('unexpected playback'))

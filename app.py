@@ -1,4 +1,4 @@
-# CANlab 0.5.3 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.5.4 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
 import threading, os, sys, datetime, json, time
 from pathlib import Path
@@ -211,7 +211,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.5.3')
+app.setApplicationVersion('0.5.4')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)

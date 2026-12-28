@@ -1,4 +1,4 @@
-CANlab 0.5.3 | Cayenne petrol bench playback • LILYGO T-2CAN (ESP32-S3)
+CANlab 0.5.4 | Cayenne petrol bench playback • LILYGO T-2CAN (ESP32-S3)
 
 Isolated bench only. Never attach this output to a vehicle network. A real
 cluster may accumulate mileage when receiving simulated speed. The included
@@ -19,7 +19,7 @@ before powering. The Mac USB link is for control. No CAN A connection.
 https://wiki.lilygo.cc/products/industrial-series/t-2can/
 https://github.com/Xinyuan-LilyGO/T-2Can
 
-3. Open the 0.5.3 app. Manage connections > Replay > Browse.
+3. Open the 0.5.4 app. Manage connections > Replay > Browse.
 Choose Cayenne-demo.log at 1x. Change Screen only to Cayenne • LilyGO
 T-2CAN. Choose its USB serial port and Channel A, then Play log.
 For dual captures select the channel containing the Silverado HS data.
@@ -39,3 +39,9 @@ bench calibration. Gear and turn requests may differ from physical lamps.
 Cluster buttons and SimHub serial protocol are not implemented.
 This is alternate firmware, not a modification to the original sketch.
 The sketch references InfoX1337's 2024 xConnect SimHub adaptation, GPLv3+.
+
+0.5.4 handshake fix
+The TWAI driver now starts with a valid receive queue. Flash the revised
+firmware even if you keep CANlab 0.5.3. With Serial Monitor set to 115200
+and Newline, send CANLAB? and expect CAYENNE-TWAI/1. This identity query
+does not start playback. Close Serial Monitor before connecting CANlab.
