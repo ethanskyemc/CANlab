@@ -1,4 +1,4 @@
-// CANlab 0.5.0 | Scalable workspace icons
+// CANlab 0.5.1 | Scalable workspace icons
 import QtQuick
 Canvas {
  property string kind:"pulse"

@@ -1,6 +1,6 @@
-# CANlab 0.5.0 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.5.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
-import sys, datetime, json, time
+import threading, os, sys, datetime, json, time
 from pathlib import Path
 import cantools
 from PyQt6.QtCore import QObject, pyqtSlot, QUrl
@@ -9,10 +9,61 @@ from PyQt6.QtQml import QQmlApplicationEngine
 from hunt import Hunt
 from engine import Engine, interfaces
 
-root = Path.home()/'CANlabData'
+os.environ.setdefault('QT_QUICK_CONTROLS_STYLE','Basic')
+if '--smoke-test' in sys.argv:
+    import tempfile
+    scratch=tempfile.TemporaryDirectory()
+    root=Path(scratch.name)
+else:
+    root = Path.home()/'CANlabData'
 root.mkdir(exist_ok=True)
 bus = Engine()
 class Bridge(QObject):
+    devices=[]
+    scanning=False
+    scanError=''
+    @pyqtSlot(result='QVariantMap')
+    def adapters(self):
+        if sys.platform=='darwin' and not self.scanning:
+            self.scanning=True
+            def scan():
+                try:
+                    from kvaser_mac import KvaserMacBus
+                    self.devices=[str(c['channel']) for c in KvaserMacBus._detect_available_configs()]
+                    self.scanError=''
+                except Exception as exc:
+                    self.scanError=str(exc)
+                    self.devices=[]
+                finally:
+                    self.scanning=False
+            threading.Thread(target=scan,daemon=True).start()
+        return dict(mac=sys.platform=='darwin',channels=self.devices,error=self.scanError)
+
+    @pyqtSlot(result='QVariantMap')
+    def presets(self):
+        try:
+            data=json.loads((root/'connections.json').read_text())
+            if isinstance(data,dict):
+                return data
+        except (OSError,ValueError):
+            pass
+        return {}
+
+    @pyqtSlot(str,str,result=str)
+    def savePreset(self,name,raw):
+        try:
+            data=self.presets()
+            if raw:
+                data[name]=json.loads(raw)
+            else:
+                data.pop(name,None)
+            tmp=root/'connections.tmp'
+            tmp.write_text(json.dumps(data))
+            tmp.replace(root/'connections.json')
+            return ''
+        except Exception as e:
+            return str(e)
+
     @pyqtSlot(result='QStringList')
     def serialPorts(self):
         try:
@@ -32,6 +83,8 @@ class Bridge(QObject):
                 return 'Stop recording first'
             configs=json.loads(raw)
             for kind,addr,port in configs:
+                if kind=='Kvaser Mac' and (addr not in self.devices or not port.isdigit() or not 1<=int(port)<=1000000):
+                    return 'Select a detected Kvaser channel and a bitrate in bit/s'
                 if kind=='SocketCAN' and addr not in interfaces()[1:]:
                     return 'Select a configured SocketCAN device'
                 if kind=='Replay':
@@ -40,7 +93,8 @@ class Bridge(QObject):
                 elif kind not in ('SocketCAN','Demo'):
                     if not addr or not 0<int(port)<=(4000000 if kind=='USB SLCAN' else 65535):
                         return 'Check address and port or baud rate'
-            if len(configs)==2 and configs[0][1:]==configs[1][1:]:
+            if len(configs)==2 and (configs[0][1:]==configs[1][1:] or
+                    (configs[0][:2]==configs[1][:2] and configs[0][0] in ('USB SLCAN','Kvaser Mac'))):
                 return 'Choose different endpoints'
             bus.configure(configs)
             self.reload()
@@ -142,14 +196,35 @@ class Bridge(QObject):
                     points=points,total=total,rec=rec,status=bus.error or self.note,decoded=decoded)
 
 app = QApplication(sys.argv)
+app.setApplicationName('CANlab')
+app.setApplicationVersion('0.5.1')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
 ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
-ui.load(QUrl.fromLocalFile(str(Path('Main.qml').resolve())))
+ui.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name('Main.qml'))))
 if not ui.rootObjects():
     sys.exit(1)
+if '--smoke-test' in sys.argv:
+    from PyQt6.QtCore import QTimer
+    def check_launch():
+        import traceback
+        try:
+            window=ui.rootObjects()[0]
+            window.manager()
+            bridge.savePreset('smoke',json.dumps([['Kvaser Mac','0','500000']]))
+            assert bridge.presets()['smoke'][0][1]=='0'
+            assert bridge.poll('A:123',0,'Byte')['total']>0
+            assert not bridge.scanError,bridge.scanError
+            print('Demo and profile OK',flush=True)
+            app.exit(0)
+        except Exception as exc:
+            traceback.print_exc()
+            app.exit(1)
+    bridge.savePreset("@last",json.dumps([["Kvaser Mac","0","500000"],["WiCAN Pro","192.168.0.10","3333"]]))
+    ui.rootObjects()[0].manager()
+    QTimer.singleShot(4000,check_launch)
 try:
     sys.exit(app.exec())
 finally:

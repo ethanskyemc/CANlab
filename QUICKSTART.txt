@@ -1,9 +1,9 @@
-CANlab 0.5.0 | Two-channel capture and offline replay
+CANlab 0.5.1 | Two-channel capture and offline replay
 
 On Raspberry Pi OS Desktop run bash install.sh from this extracted folder.
 This adds python3-serial. On macOS use a Python environment with PyQt6,
 pyserial and cantools and run python3 app.py from this folder. Linux only
-for SocketCAN. No native macOS Kvaser driver or installer in this build.
+for SocketCAN. See MAC.txt for the standalone Apple Silicon build and Kvaser.
 
 Open Manage connections or Frame monitor > Connections. Stop recording
 before switching. Choose Demo to release attached adapters. Opening means

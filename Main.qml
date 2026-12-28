@@ -1,4 +1,4 @@
-// CANlab 0.5.0 - global search, purple touch monitor, byte history and DBC readout
+// CANlab 0.5.1 - global search, purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {

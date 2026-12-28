@@ -1,4 +1,4 @@
-// CANlab 0.5.0 | Start workspace and bus overview adapted from CanLab.fig
+// CANlab 0.5.1 | Start workspace and bus overview adapted from CanLab.fig
 import QtQuick
 import QtQuick.Controls
 Rectangle {

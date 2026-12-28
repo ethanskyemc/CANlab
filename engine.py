@@ -1,4 +1,4 @@
-# CANlab 0.5.0 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
+# CANlab 0.5.1 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
 from hunt import Hunt
 from links import stream,replay
 import math, time, socket, struct, pathlib, threading, collections
@@ -80,6 +80,11 @@ class Engine:
             if cfg[0]=='Replay':
                 replay(cfg[1],float(cfg[2]),self.stop,self.pause,emit)
                 self.states[ch]='Finished'
+                return
+            if cfg[0]=='Kvaser Mac':
+                from mac_adapter import receive
+                receive(cfg,self.stop,lambda *args:emit(ch,*args),
+                        lambda:self.states.update({ch:'Listening'}))
                 return
             if cfg[0] in ('SocketCAN','Demo'):
                 self.loop(cfg[1],lambda *args:emit(ch,*args))

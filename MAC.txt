@@ -1,0 +1,20 @@
+CANlab 0.5.1 | Apple Silicon
+Open CANlab.app directly. You can copy it to Applications. This build is
+locally ad-hoc signed, not Developer ID notarized. No Python install needed.
+The app starts in Demo. Manage connections shows detected Kvaser and USB
+serial ports and refreshes every two seconds while open. Choose Kvaser Mac,
+channel 0 for a single Leaf v3 and 500000 bit/s for high-speed Silverado CAN.
+MacCAN is opened listen-only for Classical CAN. The Leaf v3 is not a
+single-wire transceiver. Use WiCAN GMLAN (experimental) or an ESP32 with
+a suitable transceiver and SLCAN for that bus. Close other CAN applications
+that have claimed the adapter first. Choose Demo to disconnect.
+
+Save profile stores both endpoints under the name you enter. Reusing a name
+updates it. The last submitted settings are recalled without auto-connecting.
+Check channel numbers after moving adapters. Settings and logs are saved in
+~/CANlabData. Select Replay > Browse for the macOS file picker.
+
+Developer build: on arm64 use Python 3.13 with PyQt6, pyserial, cantools,
+python-can and PyInstaller. Run bash build-mac.sh from the source folder.
+The bundled kvaser_mac.py and patched libUVCANKVL.dylib are reused from
+the local CANExplorer build. License notices are in maccan/.

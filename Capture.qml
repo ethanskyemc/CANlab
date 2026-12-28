@@ -1,11 +1,11 @@
-// CANlab 0.5.0 | Log setup, timed experiments and signal review
+// CANlab 0.5.1 | Log setup, timed experiments and signal review
 import QtQuick
 import QtQuick.Controls
 Rectangle {
  id: root
  required property var host
  color:"#18191f"
- property var cfg:lab.setup()
+ property var cfg:lab?lab.setup():({fields:{},profiles:{},presets:{}})
  property var attributes:({})
  property string message:""
  property bool live:host.snap.rec

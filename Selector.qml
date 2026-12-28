@@ -1,4 +1,4 @@
-// CANlab 0.5.0 | Dark selector with visible focus and expanded states
+// CANlab 0.5.1 | Dark selector with visible focus and expanded states
 import QtQuick
 import QtQuick.Controls
 ComboBox {
