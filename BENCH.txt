@@ -45,3 +45,11 @@ The TWAI driver now starts with a valid receive queue. Flash the revised
 firmware even if you keep CANlab 0.5.3. With Serial Monitor set to 115200
 and Newline, send CANLAB? and expect CAYENNE-TWAI/1. This identity query
 does not start playback. Close Serial Monitor before connecting CANlab.
+
+0.5.5 diagnostics: use CANlab 0.5.4. After a power cycle, start a replay
+and copy any ERR TWAI message. STATUS? at 115200 newline reports the same
+counters without enabling playback. Opening Serial Monitor may reset the
+board. TXok=1 means at least one successful transmission since boot. It
+does not identify the acknowledging node. For diagnosis use the T-2CAN
+and isolated cluster alone. Correct wiring with power removed and reset
+the T-2CAN before retrying. No ACK bypass is used.

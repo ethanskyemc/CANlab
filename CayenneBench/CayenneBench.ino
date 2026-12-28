@@ -1,4 +1,4 @@
-// CANlab CayenneBench 0.5.4 | ESP32 native TWAI, USB telemetry and idle timeout.
+// CANlab CayenneBench 0.5.5 | ESP32 native TWAI, USB telemetry and idle timeout.
 // Bench cluster only. Frame mappings based on InfoX1337's Porsche Cayenne petrol xConnect_link.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <Arduino.h>
@@ -6,6 +6,8 @@
 // LILYGO T-2CAN, CAN B. Leave the SPI CAN controller unused.
 #define CL_TX 7
 #define CL_RX 6
+// 0.5.5: Report TWAI state, counters and TX success without bypassing ACK.
+static bool txSeen=false;
 static int rpm, kmh, gear, turns;
 static esp_err_t initResult=ESP_FAIL;
 static bool ready=false, active=false, identified=false;
@@ -45,7 +47,29 @@ void renderCluster(){
   sendFrame(0x5bf);
 }
 
+bool checkBus(bool report){
+  twai_status_info_t st={};
+  esp_err_t rc=twai_get_status_info(&st);
+  if(rc!=ESP_OK){
+    Serial.printf("ERR TWAI status %s\n",esp_err_to_name(rc));
+    return false;
+  }
+  bool ok=st.state==TWAI_STATE_RUNNING && st.tx_error_counter<128;
+  const char* name=st.state==TWAI_STATE_RUNNING?"RUN":st.state==TWAI_STATE_BUS_OFF?"BUS_OFF":
+                   st.state==TWAI_STATE_RECOVERING?"RECOVERING":"STOPPED";
+  if(report || !ok){
+    Serial.printf("%s %s TEC=%u REC=%u fail=%u bus=%u TXok=%d\n",
+      ok?"TWAI":"ERR TWAI",name,(unsigned)st.tx_error_counter,(unsigned)st.rx_error_counter,
+      (unsigned)st.tx_failed_count,(unsigned)st.bus_error_count,int(txSeen));
+  }
+  return ok;
+}
+
 void command(){
+  if(!strcmp(line,"STATUS?")){
+    checkBus(true);
+    return;
+  }
   if(!strcmp(line,"CANLAB?")){
     active=false;
     identified=ready;
@@ -63,11 +87,7 @@ void command(){
      r<0 || r>8000 || v<0 || v>350 || g< -2 || g>8 || t<0 || t>3){
     active=false; Serial.println("ERR telemetry"); return;
   }
-  twai_status_info_t state={};
-  if(twai_get_status_info(&state)!=ESP_OK || state.state!=TWAI_STATE_RUNNING ||
-     state.tx_error_counter>=128){
-    active=false; Serial.println("ERR TWAI check bench ACK and wiring"); return;
-  }
+  if(!checkBus(false)){active=false;return;}
   rpm=r; kmh=v; gear=g; turns=t; lastData=millis(); active=true;
   Serial.println("OK");
 }
@@ -75,6 +95,7 @@ void command(){
 void setup(){
   Serial.begin(115200);
   twai_general_config_t cfg=TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)CL_TX,(gpio_num_t)CL_RX,TWAI_MODE_NORMAL);
+  cfg.alerts_enabled=TWAI_ALERT_TX_SUCCESS;
   cfg.tx_queue_len=32; cfg.rx_queue_len=16; // A nonempty RX queue is mandatory even for output only.
   twai_timing_config_t timing=TWAI_TIMING_CONFIG_500KBITS();
   twai_filter_config_t filter=TWAI_FILTER_CONFIG_ACCEPT_ALL();
@@ -94,6 +115,8 @@ void loop(){
     }
   }
   if(ready){
+    uint32_t alerts=0;
+    if(twai_read_alerts(&alerts,0)==ESP_OK && (alerts&TWAI_ALERT_TX_SUCCESS))txSeen=true;
     twai_message_t ignored;
     for(int n=0;n<16 && twai_receive(&ignored,0)==ESP_OK;n++){}
   }
