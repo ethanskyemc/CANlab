@@ -1,5 +1,6 @@
-# CANlab 0.4.2 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
+# CANlab 0.5.0 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
 from hunt import Hunt
+from links import stream,replay
 import math, time, socket, struct, pathlib, threading, collections
 
 def interfaces():
@@ -31,6 +32,11 @@ class Engine:
 
     def reset(self):
         self.recent=collections.deque(maxlen=5)
+        self.workers=[]
+        self.pause=threading.Event()
+        self.states={}
+        self.config=[]
+        self.changed={}
         self.latest = {}
         self.hunt = Hunt()
         self.switch = False
@@ -44,46 +50,71 @@ class Engine:
 
     def close(self):
         self.stop.set()
-        if self.thread:
-            self.thread.join()
+        for worker in self.workers:
+            worker.join()
         with self.lock:
             if self.file:
                 self.file.close()
                 self.file = None
 
-    def start(self, name):
+    def start(self,name):
+        self.configure([('Demo' if name=='Demo' else 'SocketCAN',name,'')])
+
+    def configure(self,configs):
         self.close()
         self.reset()
-        self.error = ''
-        self.name = name
-        self.thread = threading.Thread(target=self.loop, daemon=True)
-        self.thread.start()
+        self.config=configs
+        self.name='Demo' if configs[0][0]=='Demo' else 'Replay' if configs[0][0]=='Replay' else 'Capture'
+        self.error=''
+        for ch,cfg in zip('AB',configs):
+            self.states[ch]='Opening'
+            worker=threading.Thread(target=self.receive,args=(ch,cfg),daemon=True)
+            self.workers.append(worker)
+            worker.start()
 
-    def loop(self):
+    def receive(self,ch,cfg):
+        def emit(channel,key,data,payload):
+            self.states[channel]='Connected'
+            self.add(channel+':'+key,data,payload)
         try:
-            if self.name == 'Demo':
+            if cfg[0]=='Replay':
+                replay(cfg[1],float(cfg[2]),self.stop,self.pause,emit)
+                self.states[ch]='Finished'
+                return
+            if cfg[0] in ('SocketCAN','Demo'):
+                self.loop(cfg[1],lambda *args:emit(ch,*args))
+            else:
+                stream(cfg,self.stop,lambda *args:emit(ch,*args))
+        except Exception as exc:
+            self.states[ch]='Error: '+str(exc)
+            self.error=ch+' • '+str(exc)
+
+    def loop(self,name,emit):
+        try:
+            if name == 'Demo':
                 while not self.stop.wait(.05):
                     t = time.monotonic()
                     for i in range(10):
                         data = bytes([i, int(120+85*math.sin(t+i)+12*math.sin(5*t)), int(t*3)%256,0,8 if i==3 and self.switch else 0,0,0,int(t*20)%16])
-                        self.add('%03X'%(0x120+i),data,'#'+data.hex().upper())
+                        emit('%03X'%(0x120+i),data,'#'+data.hex().upper())
                 return
             with socket.socket(socket.AF_CAN,socket.SOCK_RAW,socket.CAN_RAW) as s:
                 s.setsockopt(socket.SOL_CAN_RAW,socket.CAN_RAW_FD_FRAMES,1)
                 s.settimeout(.2)
-                s.bind((self.name,))
+                s.bind((name,))
                 while not self.stop.is_set():
                     try:
-                        self.add(*parse(s.recv(72)))
+                        emit(*parse(s.recv(72)))
                     except socket.timeout:
                         continue
         except Exception as e:
-            self.error = str(e)
+            raise
 
     def add(self,key,data,payload):
         with self.lock:
             if self.file:
-                self.file.write(f'({time.time():.6f}) {self.name} {key}{payload}\n')
+                channel,_,ident=key.rpartition(':')
+                self.file.write(f'({time.time():.6f}) {channel or self.name} {ident}{payload}\n')
             self.hunt.observe(key,data)
             self.recent.appendleft((time.time(),key,data))
             self.total += 1
@@ -91,6 +122,8 @@ class Engine:
             self.count[key] += 1
             self.rate.setdefault(key, collections.deque(maxlen=20000)).append(now)
             old = self.latest.get(key, b'')
+            if old and old!=data:
+                self.changed[key]=now
             if old != data:
                 for i,(a,b) in enumerate(zip(old,data)):
                     mask = a ^ b

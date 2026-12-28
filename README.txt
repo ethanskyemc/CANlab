@@ -1,10 +1,11 @@
-CANlab 0.4.2 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+CANlab 0.5.0 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+Read QUICKSTART.txt first for 0.5.0 connections, settings and limitations.
 Run bash install.sh from this folder. Keep folder in place for launcher.
 Start in Demo. Record, tap bytes, stop. Logs use host receive time.
 For a kernel-only test run sudo modprobe vcan, then
 sudo ip link add dev vcan0 type vcan
 sudo ip link set vcan0 up
-Scan, choose vcan0, Connect. In another terminal run
+Connections > SocketCAN, choose vcan0, Connect. In another terminal run
 cangen vcan0 -I 120 -L 8 -g 50
 Stop generator with Ctrl+C. To remove this test device:
 sudo ip link delete vcan0

@@ -1,0 +1,49 @@
+CANlab 0.5.0 | Two-channel capture and offline replay
+
+On Raspberry Pi OS Desktop run bash install.sh from this extracted folder.
+This adds python3-serial. On macOS use a Python environment with PyQt6,
+pyserial and cantools and run python3 app.py from this folder. Linux only
+for SocketCAN. No native macOS Kvaser driver or installer in this build.
+
+Open Manage connections or Frame monitor > Connections. Stop recording
+before switching. Choose Demo to release attached adapters. Opening means
+no valid frames have arrived yet. Errors appear in the monitor status.
+Set each adapter's CAN bitrate and hardware silent mode before use.
+Receive only means CANlab sends no CAN data frames. It does send adapter
+control commands and cannot guarantee that hardware will not ACK frames.
+
+Silverado example
+A: Kvaser via preconfigured Linux SocketCAN can0, 500 kbit/s.
+B: USB SLCAN with an ESP32 and single-wire transceiver at 33.333 kbit/s.
+Set the serial baud to match the firmware. Start the adapter's ASCII SLCAN
+stream first (t/T/r/R lines terminated by CR or LF). This does not support
+GVRET firmware. No ESP32 firmware included.
+
+WiCAN Pro alternative
+For high-speed CAN on pins 6/14, enable CAN bus at the vehicle rate and
+add CAN bus > TCP 3333, protocol slcan, in WiCAN Connections. Submit and
+reconnect. In CANlab select WiCAN Pro, 192.168.0.10 on WiCAN's AP or the
+device LAN IP with TCP access enabled. Sends O to open, C to close.
+For experimental GM pin 1 monitoring choose WiCAN GMLAN on the OBD chip
+TCP service (35000). Disable AutoPID and disconnect other OBD apps first.
+This changes the adapter's protocol, echo, header, filter and formatting
+settings. Restart/reconfigure it before returning to normal diagnostics.
+Uses VTSET_CAN E,01,0F,SW_CAN,3 plus ATCRA, ATCAF0 and ATMA. Accepts
+29-bit headers and raw payload without a DLC. Firmware-dependent; an
+interruption requires manual reconnect. No claim of lossless monitoring
+or verified simultaneous use of both ports on one WiCAN Pro.
+https://docs.meatpi.com/wican-pro/send-data/apps/
+https://github.com/meatpiHQ/wican-fw/issues/1078
+
+Frame monitor keeps a separate hex filter for All, A and B. Teal rows
+indicate changes. Pick a byte then select Byte, Bit, LE16, BE16 or a
+decoded signal from the shared active.dbc. Plots cover 180 samples.
+Only use a shared DBC when its IDs have the same meaning on both buses.
+The two channels share a host receive clock and event timeline. WiFi and
+USB latency may differ. The first metadata snapshot records endpoints.
+Replay opens timestamped candump files without copying or transmitting.
+Use Pause for playback, Freeze for the display. Reopen to restart. A and B
+are preserved; other channels map by first appearance. Maximum two buses.
+Recording is disabled during playback. Existing paired logs remain reviewable.
+
+Validation: python3 -m unittest -v and python3 test_hunt.py

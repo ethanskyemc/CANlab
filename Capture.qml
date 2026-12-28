@@ -1,4 +1,4 @@
-// CANlab 0.4.2 | Log setup, timed experiments and signal review
+// CANlab 0.5.0 | Log setup, timed experiments and signal review
 import QtQuick
 import QtQuick.Controls
 Rectangle {

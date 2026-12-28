@@ -1,4 +1,4 @@
-# CANlab 0.4.1 | Capture metadata, coach sequences and offline discovery
+# CANlab 0.5.0 | Capture metadata, coach sequences and offline discovery
 import bisect, collections, json, math, statistics, time
 
 FIELDS = {
@@ -59,8 +59,10 @@ def frames(path):
     with path.with_suffix('.log').open() as f:
         for line in f:
             try:
-                stamp,_,msg=line.split()
+                stamp,channel,msg=line.split()
                 key,payload=msg.split('#',1)
+                if channel in ('A','B'):
+                    key=channel+':'+key
                 if payload.startswith('#'):
                     payload=payload[2:]
                 yield float(stamp[1:-1]),key,bytes.fromhex(payload)

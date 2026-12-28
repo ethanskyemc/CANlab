@@ -1,4 +1,4 @@
-# CANlab 0.4.1 | Offline discovery and recording regression tests
+# CANlab 0.5.0 | Offline discovery and recording regression tests
 from capture import *
 import tempfile, unittest, sys, types
 from pathlib import Path

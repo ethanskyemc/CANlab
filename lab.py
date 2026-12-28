@@ -1,4 +1,4 @@
-# CANlab 0.4.1 | Qt bridge for capture and review
+# CANlab 0.5.0 | Qt bridge for capture and review
 import json, threading, time, datetime, re
 from PyQt6.QtCore import QObject, pyqtSlot
 from capture import FIELDS, PRESETS, sequence, events, write_event, discover, compare
@@ -63,6 +63,7 @@ class Lab(QObject):
         for key,d in frames.items():
             if time.monotonic()-recent.get(key,0)>3:
                 continue
+            key=key.split(":")[-1]
             if 0x7e8<=int(key,16)<=0x7ef and len(d)>=4 and d[1]==65 and d[2]==47:
                 out['Fuel %']=dict(value=round(100*d[3]/255,2),source='OBD '+key)
             if self.bridge.db:
@@ -106,7 +107,7 @@ class Lab(QObject):
                 return b.error
             path=self.root/(b.name+datetime.datetime.now().strftime('-%Y%m%d-%H%M%S-%f.log'))
             with path.with_suffix('.jsonl').open('x') as init:
-                write_event(init,'snapshot',fields={**self.measured(),**self.fields})
+                write_event(init,'snapshot',channels=b.config,fields={**self.measured(),**self.fields})
             self.stream=path.with_suffix('.jsonl').open('a')
             try:
                 with b.lock:

@@ -1,4 +1,4 @@
-# CANlab 0.4.1 | Track stable bits across all IDs, retaining short pulses.
+# CANlab 0.5.0 | Track stable bits across all IDs, retaining short pulses.
 import time
 
 class Hunt:

@@ -1,4 +1,4 @@
-// CANlab 0.4.2 - global search, purple touch monitor, byte history and DBC readout
+// CANlab 0.5.0 - global search, purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {
@@ -25,13 +25,25 @@ ApplicationWindow {
   contentItem: Txt { text: btn.text;font.pixelSize:14; horizontalAlignment: Text.AlignHCenter; color: btn.accent?"#120c1e":"white" }
   background: Rectangle { radius: 8; border.color:btn.accent?win.purple:"#393944";color: btn.down?"#7652b2":btn.accent?win.purple:"#272634" }
  }
+ property string plotMode:"Byte"
+ property var choices:["Byte","LE16","BE16","Bit 0","Bit 1","Bit 2","Bit 3","Bit 4","Bit 5","Bit 6","Bit 7"]
+ property var filters:["","",""]
+ property int channel:channelBox.currentIndex
+ function manager(){if(!snap.rec)connections.open()}
+ function connected(kind){
+  frozen=false;active=kind;selected="";col=0;note="";plotMode="Byte"
+  channelBox.currentIndex=0;desk.resetRates();refreshView()
+ }
+ onSelectedChanged:if(plotMode.startsWith("DBC "))plotMode="Byte"
  function refreshView() {
   if(frozen)return
-  snap=api.poll(selected,col)
+  snap=api.poll(selected,col,plotMode)
   if (keys.join()!==snap.ids.join()) keys=snap.ids
-  if (!selected && snap.ids.length) {selected=snap.ids[0];snap=api.poll(selected,col)}
+  if (!selected && snap.ids.length) {selected=snap.ids[0];snap=api.poll(selected,col,plotMode)}
   let names=Object.keys(snap.hits)
   if(names.join()!==results.join())results=names
+  let next=["Byte","LE16","BE16","Bit 0","Bit 1","Bit 2","Bit 3","Bit 4","Bit 5","Bit 6","Bit 7"].concat(snap["signals"]||[])
+  if(next.join()!==choices.join())choices=next
   graph.requestPaint()
  }
  Component.onCompleted: { api.connectBus("Demo"); refreshView() }
@@ -55,6 +67,7 @@ ApplicationWindow {
  transformOrigin:Item.TopLeft
  scale:Math.min(1,win.width/1220,win.height/710)
  width:win.width/scale;height:win.height/scale
+ LinkManager{id:connections;host:win}
  Workspace {id:desk;anchors.fill:parent;host:win;studio:studio}
  Column {
   visible:desk.page===2||desk.page===3
@@ -62,9 +75,10 @@ ApplicationWindow {
   Row {
    spacing:8
    Txt { text:hunting?"Find bits":"Frames";color:purple;font.bold:true;font.pixelSize:21;width:112;height:48 }
-   Selector {id:devices;width:110;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
-   Btn{text:"Scan";enabled:devices.enabled;onClicked:devices.model=api.scan()}
-   Btn{text:"Connect";enabled:devices.enabled;onClicked:{active=devices.currentText;selected="";col=0;note="";desk.resetRates();api.connectBus(active);win.refreshView()}}
+   Btn{text:"Connections";enabled:!snap.rec;onClicked:manager()}
+   Selector{id:channelBox;width:120;height:48;model:["All","A","B"];onCurrentIndexChanged:if(currentIndex>=0)search.text=filters[currentIndex]}
+   Btn{visible:active==="Replay";text:snap.paused?"Play":"Pause";onClicked:api.pauseReplay()}
+   Selector{width:148;height:48;model:choices;currentIndex:Math.max(0,choices.indexOf(plotMode));onActivated:plotMode=currentText}
    Btn{text:"DBC";onClicked:api.reload()}
    Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}
    Btn{text:visibility===Window.FullScreen?"Window":"Full screen";onClicked:win.visibility=win.visibility===Window.FullScreen?Window.Maximized:Window.FullScreen}
@@ -76,26 +90,26 @@ ApplicationWindow {
     id:monitor;width:parent.width-panel.width-12;height:parent.height;color:"#212229";radius:10
     Item {anchors.fill:parent;visible:!hunting
     TextField{id:search;width:parent.width-20;x:10;y:8;height:40;placeholderText:"Filter hex ID";color:"white";placeholderTextColor:"#a09ab5";background:Rectangle{color:"#262533";radius:6}
-     enabled:!frozen;onTextChanged:query=text.trim().toUpperCase().replace(/^0X/,"")}
-    Row{x:12;y:55;LabelSmall{text:"CAN ID";width:94}LabelSmall{text:"Hz";width:48}LabelSmall{text:"COUNT";width:80}LabelSmall{text:"DATA   /   HEX"}}
+     enabled:!frozen;onTextChanged:{query=text.trim().toUpperCase().replace(/^0X/,"");filters[channel]=text}}
+    Row{x:12;y:55;LabelSmall{text:"CAN ID";width:116}LabelSmall{text:"Hz";width:48}LabelSmall{text:"COUNT";width:80}LabelSmall{text:"DATA   /   HEX"}}
     ListView {
-     id:list;y:78;width:parent.width;height:parent.height-y;clip:true;model:query?keys.filter(k=>k.includes(query)):keys
+     id:list;y:78;width:parent.width;height:parent.height-y;clip:true;model:keys.filter(k=>(channel===0||k.startsWith(channelBox.currentText+":"))&&k.split(":").pop().includes(query))
      ScrollBar.vertical:ScrollBar{}
      delegate:Rectangle {
       id:line;required property string modelData
-      width:list.width;height:46;color:selected===modelData?"#382852":"transparent"
+      width:list.width;height:46;color:selected===modelData?"#382852":(snap.changed||[]).includes(modelData)?"#263f43":"transparent"
       property var nums:snap.stats[modelData]||[0,0]
       Row{x:12;height:46
-       Txt{text:line.modelData;color:purple;width:94;height:46;font.family:"monospace"}
+       Txt{text:line.modelData;font.pixelSize:14;color:line.modelData.startsWith("B:")?"#75e3c5":purple;width:116;height:46;font.family:"monospace"}
        Txt{text:line.nums[0];width:48;height:46}
        Txt{text:line.nums[1];width:80;height:46}
       }
       TapHandler{enabled:!frozen;onTapped:{selected=line.modelData;col=0;win.refreshView()}}
       Flickable{
-       x:234;width:parent.width-x-8;height:46;clip:true;contentWidth:bytes.width
+       x:256;width:parent.width-x-8;height:46;clip:true;contentWidth:bytes.width
        Row{id:bytes;property var vals:(snap.data[line.modelData]||"").split(" ")
         Repeater{model:bytes.vals.length
-         delegate:Rectangle{required property int index;width:Math.max(37,(list.width-242)/8);height:46;color:selected===line.modelData&&col===index?"#8051bf":"transparent"
+         delegate:Rectangle{required property int index;width:Math.max(37,(list.width-264)/8);height:46;color:selected===line.modelData&&col===index?"#8051bf":"transparent"
           Txt{anchors.centerIn:parent;text:bytes.vals[index]||"";font.family:"monospace"}
           MouseArea{anchors.fill:parent;enabled:!frozen;onClicked:{selected=line.modelData;col=index;win.refreshView()}}
          }
@@ -136,7 +150,7 @@ ApplicationWindow {
    Rectangle{
     id:panel;width:Math.max(390,Math.min(640,parent.width*.41));height:parent.height;color:"#212229";radius:10
     Row{x:10;y:5;spacing:6
-     Txt{text:"0x"+selected;color:purple;width:111;height:44;font.bold:true}
+     Txt{text:selected;font.pixelSize:14;color:purple;width:111;height:44;font.bold:true}
      Btn{text:"Set baseline";enabled:!!selected&&!frozen;onClicked:{api.baseline(selected);win.refreshView()}}
      Btn{text:"‹";width:44;enabled:page>0&&!frozen;onClicked:{col=(page-1)*8;win.refreshView()}}
      Btn{text:"›";width:44;enabled:snap.cells.length>(page+1)*64&&!frozen;onClicked:{col=(page+1)*8;win.refreshView()}}
@@ -165,10 +179,11 @@ ApplicationWindow {
     }
    }
   }
-  Txt{color:purple;text:"B"+col+"  ·  bit "+bit+"     /     "+(cell.length?cell[1]+" flips":"—")+"     /     "+(snap.baseline?"Baseline set":"Since connect")+"          Byte history   ·   180 samples"}
+  Txt{color:purple;text:"B"+col+"  ·  bit "+bit+"     /     "+(cell.length?cell[1]+" flips":"—")+"     /     "+(snap.baseline?"Baseline set":"Since connect")+"          " + plotMode+"    /    "+(snap.points.length?snap.points[snap.points.length-1]:"—")+"   ·   180 samples"}
   Canvas{id:graph;width:parent.width;height:88
    onPaint:{let g=getContext("2d");g.fillStyle="#212229";g.fillRect(0,0,width,height);g.beginPath();g.strokeStyle="#bd94ff";g.lineWidth=2
-    for(let i=0;i<snap.points.length;i++)g.lineTo(width*(180-snap.points.length+i)/180,height-4-snap.points[i]*(height-8)/255)
+    let lo=Math.min(...snap.points),hi=Math.max(...snap.points)
+    for(let i=0;i<snap.points.length;i++)g.lineTo(width*(180-snap.points.length+i)/180,hi===lo?height/2:height-4-(snap.points[i]-lo)*(height-8)/(hi-lo))
     g.stroke()}
   }
   Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}

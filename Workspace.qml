@@ -1,4 +1,4 @@
-// CANlab 0.4.2 | Start workspace and bus overview adapted from CanLab.fig
+// CANlab 0.5.0 | Start workspace and bus overview adapted from CanLab.fig
 import QtQuick
 import QtQuick.Controls
 Rectangle {
@@ -46,7 +46,7 @@ Rectangle {
   Sub{x:190;anchors.verticalCenter:parent.verticalCenter;text:page===0?"Workspace    /    Start screen":"Workspace    /    "+nav[page-1][0]}
   Row{anchors.right:parent.right;anchors.rightMargin:22;anchors.verticalCenter:parent.verticalCenter;spacing:12
    L{height:40;color:feed.rec?"#ff92ac":"#86ddbb";text:(feed.rec?"●   REC   ":"●   ")+host.active}
-   Action{text:page===0?"Bus overview   →":feed.rec?"Stop recording":"●   Record";primary:true;onClicked:{
+   Action{enabled:page===0||host.active!=="Replay";text:page===0?"Bus overview   →":feed.rec?"Stop recording":"●   Record";primary:true;onClicked:{
     if(page===0)go(1);else{studio.stopRun();host.toggleRecord();studio.message=host.note;if(page===6)studio.reload()}
    }}
   }
@@ -103,14 +103,14 @@ Rectangle {
    }
    Row{spacing:18;L{text:"Workspace tools";font.bold:true;font.pixelSize:19}Sub{height:24;text:"Open a tool without selecting a vehicle first."}}
    Flow{spacing:12;width:parent.width
-    Repeater{model:[["Frame monitor","Inspect live frames, bytes and bits.","list",2],["Manage connections","Select a CAN interface or run Demo.","plug",2],["Trigger coach","Run a guided experiment.","pulse",5],["Log details","Set up a capture profile.","file",4],["All recordings","Browse your saved captures.","folder",6]]
+    Repeater{model:[["Frame monitor","Inspect live frames, bytes and bits.","list",2],["Manage connections","WiCAN Pro, USB, SocketCAN or replay.","plug",2],["Trigger coach","Run a guided experiment.","pulse",5],["Log details","Set up a capture profile.","file",4],["All recordings","Browse your saved captures.","folder",6]]
      delegate:Card{required property var modelData;required property int index
       width:(start.width-(index<2?12:24))/(index<2?2:3);height:Math.min(116,Math.max(82,start.height*.15));color:touch.containsMouse?"#2b2938":"#212229";border.color:touch.containsMouse?violet:"#33343f"
       Glyph{x:17;y:11;kind:modelData[2];width:20}
       Glyph{anchors.right:parent.right;anchors.rightMargin:17;y:13;kind:"arrow";width:17;ink:muted}
       L{x:17;y:parent.height-48;text:modelData[0];font.bold:true;font.pixelSize:15}
       Sub{x:17;y:parent.height-25;text:modelData[1];width:parent.width-26}
-      MouseArea{id:touch;anchors.fill:parent;hoverEnabled:true;onClicked:go(modelData[3])}
+      MouseArea{id:touch;anchors.fill:parent;hoverEnabled:true;onClicked:{go(modelData[3]);if(index===1)host.manager()}}
      }
     }
    }
@@ -120,7 +120,7 @@ Rectangle {
   Row{width:parent.width;spacing:10
    Column{width:parent.width-pause.width-open.width-20;spacing:5
     L{text:"Bus overview";font.pixelSize:26;font.bold:true}
-    Sub{width:parent.width;text:host.frozen?"Display paused   •   capture continues":host.note||"Monitor bus activity, message traffic and recent frames."}
+    Sub{width:parent.width;text:host.frozen?"Display paused   •   capture continues":feed.links||host.note||"Monitor bus activity, message traffic and recent frames."}
    }
    Action{id:pause;text:host.frozen?"Resume":"Pause display";onClicked:{host.frozen=!host.frozen;host.refreshView()}}
    Action{id:open;text:"Open frame monitor   →";primary:true;onClicked:go(2)}
@@ -157,7 +157,7 @@ Rectangle {
      Repeater{model:["Interface","Source","Mode","Recording"]
       delegate:Item{required property int index;required property string modelData;width:218;height:(parent.parent.height-60)/4
        Sub{text:modelData}
-       L{anchors.right:parent.right;text:[host.active,host.active==="Demo"?"Simulator":"SocketCAN","Receive only",feed.rec?"Active":"Off"][index]}
+       L{anchors.right:parent.right;text:[host.active,host.active==="Demo"?"Simulator":host.active,"Receive only",feed.rec?"Active":"Off"][index]}
       }}
     }
    }
