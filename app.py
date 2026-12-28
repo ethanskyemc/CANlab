@@ -1,4 +1,4 @@
-# CANlab 0.4.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.4.2 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
 import sys, datetime
 from pathlib import Path
@@ -65,6 +65,7 @@ class Bridge(QObject):
             extra = bus.inspect(key,col)
             frames = bus.latest.copy()
             points = [d[col] for d in bus.hist.get(key,()) if col<len(d)]
+            recent=list(bus.recent)
             total = bus.total
             rec = bool(bus.file)
         decoded = ''
@@ -75,7 +76,7 @@ class Bridge(QObject):
                     decoded = msg.name+'   '+ '   '.join(f'{k}: {v}' for k,v in msg.decode(frames[key]).items())
             except Exception:
                 decoded = 'No matching decode'
-        return dict(**extra,ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
+        return dict(**extra,recent=[[datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S.%f')[:-3],k,'Extended' if len(k)==8 else 'Standard',d.hex(' ').upper()] for t,k,d in recent],ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
                     points=points,total=total,rec=rec,status=bus.error or self.note,decoded=decoded)
 
 app = QApplication(sys.argv)

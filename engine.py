@@ -1,4 +1,4 @@
-# CANlab 0.4.1 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
+# CANlab 0.4.2 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
 from hunt import Hunt
 import math, time, socket, struct, pathlib, threading, collections
 
@@ -30,6 +30,7 @@ class Engine:
         self.reset()
 
     def reset(self):
+        self.recent=collections.deque(maxlen=5)
         self.latest = {}
         self.hunt = Hunt()
         self.switch = False
@@ -84,6 +85,7 @@ class Engine:
             if self.file:
                 self.file.write(f'({time.time():.6f}) {self.name} {key}{payload}\n')
             self.hunt.observe(key,data)
+            self.recent.appendleft((time.time(),key,data))
             self.total += 1
             now = time.monotonic()
             self.count[key] += 1

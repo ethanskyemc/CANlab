@@ -1,4 +1,4 @@
-CANlab 0.4.1 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+CANlab 0.4.2 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
 Run bash install.sh from this folder. Keep folder in place for launcher.
 Start in Demo. Record, tap bytes, stop. Logs use host receive time.
 For a kernel-only test run sudo modprobe vcan, then
@@ -26,7 +26,7 @@ Keep your 0.4 folder as a backup. On an already provisioned Pi, run bash run.sh
 from the new folder (if 0.4 used a private .venv, run bash install.sh again).
 The installer updates the desktop launcher. Existing ~/CANlabData files stay in place.
 
-Choose Capture > Log details. Start with Vehicle and Activity. Save profile
+Choose Log details from the start screen. Start with Vehicle and Activity. Save profile
 stores ALL entered values locally by vehicle name, replacing that profile.
 Check stale values after loading. Blank fields are unknown. Fuel uses 16
 increments, other position estimates are percentages of gauge travel, not
@@ -68,3 +68,13 @@ frames per ID after it. Filter by exact vehicle and activity to avoid mixed
 datasets. Estimated gauge percentages and physical units are not equivalent;
 use consistent sources for comparisons. Large logs may take time to scan.
 Run python3 test_capture.py and python3 test_hunt.py for regression checks.
+
+0.4.2 | Qt workspace redesign
+Start screen > Manage connections opens the interface controls in Frame monitor.
+Select a channel and press Connect. Demo is simulated. Bus overview shows the
+latest five frames and 60 one-second samples of summed per-ID receive rates
+(capped at 20,000 Hz per ID). Pausing stops display samples only. RX active
+does not certify hardware bus health. Select a recent row to inspect the ID.
+The CAN LAB mark returns home. Add vehicle opens Log details; enter Vehicle
+and use Save profile. End any active experiment before switching tools.
+This build uses the existing capture format and the same data directory.

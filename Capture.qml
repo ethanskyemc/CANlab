@@ -1,10 +1,10 @@
-// CANlab 0.4.1 | Log setup, timed experiments and signal review
+// CANlab 0.4.2 | Log setup, timed experiments and signal review
 import QtQuick
 import QtQuick.Controls
 Rectangle {
  id: root
  required property var host
- color:"#10101a"
+ color:"#18191f"
  property var cfg:lab.setup()
  property var attributes:({})
  property string message:""
@@ -29,11 +29,21 @@ Rectangle {
  component T: Text {color:"#edeafa";font.pixelSize:16;height:42;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
  component B: Button {
   id:b;height:44;implicitWidth:Math.max(80,label.implicitWidth+28);opacity:enabled?1:.4
-  contentItem:T{id:label;text:b.text;horizontalAlignment:Text.AlignHCenter}
-  background:Rectangle{radius:8;color:b.down?"#976ad4":b.checked?"#67469a":"#302b42"}
+  contentItem:T{id:label;font.pixelSize:14;text:b.text;horizontalAlignment:Text.AlignHCenter}
+  background:Rectangle{radius:8;border.color:b.checked?"#a77cd9":"#41414f";color:b.down?"#976ad4":b.checked?"#67469a":"#302b42"}
  }
- component C: ComboBox {height:44;width:170}
- component F: TextField {height:44;width:165;selectByMouse:true}
+ component C: Selector {height:44;width:170}
+ component F: TextField {
+  id:input;height:44;width:165;selectByMouse:true;leftPadding:12;font.pixelSize:14
+  color:"#f2edf9";placeholderTextColor:"#aaa7b8"
+  background:Rectangle{color:"#191a21";radius:7;border.color:input.activeFocus?"#c39afa":"#40404d"}
+ }
+ component RangeControl: Slider {
+  id:sl
+  background:Rectangle{x:sl.leftPadding;y:sl.topPadding+sl.availableHeight/2-2;width:sl.availableWidth;height:4;radius:2;color:"#474657"
+   Rectangle{width:sl.visualPosition*parent.width;height:4;radius:2;color:"#c59fff"}}
+  handle:Rectangle{x:sl.leftPadding+sl.visualPosition*(sl.availableWidth-width);y:sl.topPadding+(sl.availableHeight-height)/2;width:17;height:17;radius:9;color:"#cfafff";border.color:"#a681d7"}
+ }
  function cycle(key){
   let v=(attributes[key]||{}).value
   put(key,v==="Open"?"Closed":v==="Closed"?"":"Open")
@@ -76,6 +86,7 @@ Rectangle {
   if(guided)advance()
   if(analog)send("input",{value:shape.currentIndex<2?axis.value:dial.value});else pad.forceActiveFocus()
  }
+ function openTab(n){tabs.currentIndex=n;if(n===2)reload()}
  function reload(){
   logs.model=lab.logs()
   readLog()
@@ -99,23 +110,8 @@ Rectangle {
  onVisibleChanged:if(visible){message="";if(tabs.currentIndex===2)reload()}
  Column{
   x:20;y:14;width:parent.width-40;spacing:10
-  Row{spacing:10
-   T{text:"CANlab   /   0.4.1";color:accent;font.bold:true;width:155}
-   TabBar{id:tabs;width:495;height:44;enabled:!running
-    TabButton{text:"Log details";height:44}
-    TabButton{text:"Trigger coach";height:44}
-    TabButton{text:"Review";height:44}
-    TabButton{text:"Vehicle";height:44}
-    onCurrentIndexChanged:if(currentIndex===2)reload()
-   }
-   B{text:live?"■  Stop recording":"●  Record";checked:live;onClicked:{
-    stopRun()
-    if(!live)stageFields()
-    message=api.record();host.refreshView()
-    if(!live){attributes={};if(tabs.currentIndex===2)reload()}
-   }}
-   B{text:"Monitor";enabled:!running;onClicked:root.visible=false}
-  }
+  QtObject{id:tabs;property int currentIndex:0}
+  T{text:["Log details","Trigger coach","Recordings","Vehicle"][tabs.currentIndex];font.pixelSize:25;font.bold:true}
   T{width:parent.width;height:26;color:live?"#ff91a9":"#8ddac5";text:host.active+"    /    "+(live?"REC   "+host.snap.total+" frames":"Standby")+"      "+message}
   Item{width:parent.width;height:root.height-120
    Column{anchors.fill:parent;visible:tabs.currentIndex===0;spacing:10
@@ -126,7 +122,7 @@ Rectangle {
      B{text:"Clear";onClicked:attributes={}}
      B{text:live?"Add snapshot":"Use at start";checked:true;onClicked:message=stageFields()}
     }
-    T{height:24;text:"Blank = unknown    •    Drag a gauge to estimate position, or enter a reading.    FL / FR / RL / RR are vehicle corners.";color:accent}
+    T{height:24;font.pixelSize:14;text:"Blank = unknown    •    Drag a gauge to estimate position, or enter a reading.    FL / FR / RL / RR are vehicle corners.";color:accent}
     GridView{id:form;width:parent.width;height:parent.height-90;clip:true;cellWidth:Math.floor(width/Math.max(2,Math.floor(width/440)));cellHeight:110
      model:cfg.order||Object.keys(cfg.fields);cacheBuffer:3000
      ScrollBar.vertical:ScrollBar{}
@@ -137,7 +133,7 @@ Rectangle {
       property var val:entry.value===undefined?"":entry.value
       property bool multi:typeof spec==="string"
       property bool choice:Array.isArray(spec)&&spec.length>0
-      width:form.cellWidth-12;height:100;radius:10;color:"#1e1d2b"
+      width:form.cellWidth-12;height:100;radius:10;color:"#212229"
       T{x:14;text:field.modelData;font.bold:true}
       T{anchors.right:parent.right;anchors.rightMargin:14;text:field.entry.source||"Unknown";color:accent}
       Row{x:12;y:44;spacing:8
@@ -146,7 +142,7 @@ Rectangle {
         text:field.entry.source==="Estimated"?"":String(field.val)
         placeholderText:typeof field.spec==="number"?"Actual":"Enter text"
         onTextEdited:put(field.modelData,text)}
-       Slider{visible:typeof field.spec==="number"&&field.spec>0;width:185;from:0;to:field.spec===16?16:100;stepSize:1
+       RangeControl{visible:typeof field.spec==="number"&&field.spec>0;width:185;from:0;to:field.spec===16?16:100;stepSize:1
         value:field.entry.source==="Estimated"||field.modelData.endsWith("%")?Number(field.val)*to/100:0
         onMoved:put(field.modelData,value*100/to,"Estimated")}
        T{visible:field.entry.source==="Estimated";text:field.spec===16?Math.round(Number(field.val)*.16)+"/16":field.val+"%"}
@@ -229,7 +225,7 @@ Rectangle {
        B{width:160;text:"Door   "+((attributes[door]||{}).value||"—");onClicked:cycle(door)}
       }
       Row{T{text:"Window";width:86}
-       Slider{width:170;from:0;to:100;stepSize:1;property string key:"Window "+modelData+" %"
+       RangeControl{width:170;from:0;to:100;stepSize:1;property string key:"Window "+modelData+" %"
         value:Number((attributes[key]||{}).value||0);onMoved:put(key,value,"Estimated")}}
      }
     }
@@ -249,7 +245,7 @@ Rectangle {
      B{text:"Compare logs";onClicked:searchLogs(true)}
      B{text:"Hide high churn";checked:hideChurn;onClicked:hideChurn=!hideChurn}
     }
-    T{text:busy?"Analyzing…":hits.length?"Candidates   /   signed correlation   •   approximate delay   •   select a row to review":"Capture timeline   /   local time";color:accent}
+    T{font.pixelSize:14;text:!logs.count?"No completed captures yet. Stop a recording to review it here.":busy?"Analyzing…":hits.length?"Candidates   /   signed correlation   •   approximate delay   •   select a row to review":"Capture timeline   /   local time";color:accent}
     ListView{id:history;width:parent.width;height:parent.height-160;clip:true;spacing:4;model:hits.length?(hideChurn?hits.filter(h=>!h.includes("high churn")):hits):report.lines
      ScrollBar.vertical:ScrollBar{}
      delegate:Rectangle{required property string modelData;width:history.width-14;height:Math.max(48,desc.implicitHeight+18);color:"#211f30";radius:6

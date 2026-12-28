@@ -1,10 +1,12 @@
-// CANlab 0.4.1 - global search, purple touch monitor, byte history and DBC readout
+// CANlab 0.4.2 - global search, purple touch monitor, byte history and DBC readout
 import QtQuick
 import QtQuick.Controls
 ApplicationWindow {
  id: win
+ font.family:"Inter"
+ palette.window:"#212229";palette.windowText:"#ededf6";palette.base:"#17181f";palette.text:"#efeff7";palette.button:"#302e3c";palette.buttonText:"#f1ebff";palette.highlight:"#7953ac";palette.highlightedText:"white";palette.placeholderText:"#9f9aae"
  visible: true
- width: 1100; height: 720
+ width: 1366; height: 820
  visibility: Window.Maximized
  color: "#0e0e16"; title: "Circuit Canyon | CANlab"
  property var snap: ({hits:{},phase:"idle",cells:[],stats:{},ids:[],data:{},points:[],rec:false,total:0,status:"",decoded:""})
@@ -20,8 +22,8 @@ ApplicationWindow {
   property bool accent: false
   height: 48
   opacity: enabled ? 1 : .45
-  contentItem: Txt { text: btn.text; horizontalAlignment: Text.AlignHCenter; color: btn.accent?"#120c1e":"white" }
-  background: Rectangle { radius: 8; color: btn.down?"#7652b2":btn.accent?win.purple:"#272634" }
+  contentItem: Txt { text: btn.text;font.pixelSize:14; horizontalAlignment: Text.AlignHCenter; color: btn.accent?"#120c1e":"white" }
+  background: Rectangle { radius: 8; border.color:btn.accent?win.purple:"#393944";color: btn.down?"#7652b2":btn.accent?win.purple:"#272634" }
  }
  function refreshView() {
   if(frozen)return
@@ -42,28 +44,36 @@ ApplicationWindow {
  property int page:Math.floor(col/8)
  property var cell:snap.cells[col*8+7-bit]||[]
  property string query:""
- minimumWidth:1020; minimumHeight:580
+ minimumWidth:900; minimumHeight:540
  component LabelSmall: Text { font.pixelSize:13; color:"#a9a7be"; verticalAlignment:Text.AlignVCenter }
+ function toggleRecord(){
+  frozen=false;if(!snap.rec)studio.stageFields()
+  note=api.record();refreshView()
+ }
+ Item {
+ id:viewport
+ transformOrigin:Item.TopLeft
+ scale:Math.min(1,win.width/1220,win.height/710)
+ width:win.width/scale;height:win.height/scale
+ Workspace {id:desk;anchors.fill:parent;host:win;studio:studio}
  Column {
-  x:16;y:12;width:parent.width-32;spacing:8
+  visible:desk.page===2||desk.page===3
+  x:desk.side+16;y:74;width:parent.width-x-16;spacing:8
   Row {
    spacing:8
-   Txt { text:"◢ CANlab";color:purple;font.bold:true;font.pixelSize:22;width:112;height:48 }
-   ComboBox {id:devices;width:110;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
+   Txt { text:hunting?"Find bits":"Frames";color:purple;font.bold:true;font.pixelSize:21;width:112;height:48 }
+   Selector {id:devices;width:110;height:48;model:api.scan();enabled:!snap.rec&&!frozen;palette.button:"#262435";palette.buttonText:"white";palette.text:"white";palette.base:"#262435";palette.window:"#262435";palette.windowText:"white"}
    Btn{text:"Scan";enabled:devices.enabled;onClicked:devices.model=api.scan()}
-   Btn{text:"Connect";enabled:devices.enabled;onClicked:{active=devices.currentText;selected="";col=0;note="";api.connectBus(active);win.refreshView()}}
-   Btn{text:hunting?"Monitor":"Find bits";accent:hunting;onClicked:hunting=!hunting}
+   Btn{text:"Connect";enabled:devices.enabled;onClicked:{active=devices.currentText;selected="";col=0;note="";desk.resetRates();api.connectBus(active);win.refreshView()}}
    Btn{text:"DBC";onClicked:api.reload()}
    Btn{text:frozen?"Resume":"Freeze";accent:frozen;onClicked:{frozen=!frozen;win.refreshView()}}
-   Btn{text:snap.rec?"■ Stop":"● Record";enabled:!frozen||snap.rec;accent:true;onClicked:{frozen=false;if(!snap.rec)studio.stageFields();note=api.record();win.refreshView()}}
-   Btn{text:"Capture";accent:true;onClicked:{frozen=false;win.refreshView();studio.visible=true}}
    Btn{text:visibility===Window.FullScreen?"Window":"Full screen";onClicked:win.visibility=win.visibility===Window.FullScreen?Window.Maximized:Window.FullScreen}
   }
   Txt{height:25;width:parent.width;elide:Text.ElideRight;color:snap.rec?"#ff8499":"#79e2cd";text:(snap.rec?"● REC    ":"")+(frozen?"FROZEN  ·  capture continues    ":"")+active+"    /    "+snap.total+" frames    /    "+snap.ids.length+" IDs    /    "+snap.status+"    "+note}
   Row {
-   spacing:12;width:parent.width;height:Math.max(334,win.height-266)
+   spacing:12;width:parent.width;height:Math.max(334,viewport.height-326)
    Rectangle {
-    id:monitor;width:parent.width-panel.width-12;height:parent.height;color:"#171721";radius:10
+    id:monitor;width:parent.width-panel.width-12;height:parent.height;color:"#212229";radius:10
     Item {anchors.fill:parent;visible:!hunting
     TextField{id:search;width:parent.width-20;x:10;y:8;height:40;placeholderText:"Filter hex ID";color:"white";placeholderTextColor:"#a09ab5";background:Rectangle{color:"#262533";radius:6}
      enabled:!frozen;onTextChanged:query=text.trim().toUpperCase().replace(/^0X/,"")}
@@ -124,7 +134,7 @@ ApplicationWindow {
     }
    }
    Rectangle{
-    id:panel;width:Math.max(390,Math.min(640,parent.width*.41));height:parent.height;color:"#191824";radius:10
+    id:panel;width:Math.max(390,Math.min(640,parent.width*.41));height:parent.height;color:"#212229";radius:10
     Row{x:10;y:5;spacing:6
      Txt{text:"0x"+selected;color:purple;width:111;height:44;font.bold:true}
      Btn{text:"Set baseline";enabled:!!selected&&!frozen;onClicked:{api.baseline(selected);win.refreshView()}}
@@ -141,7 +151,7 @@ ApplicationWindow {
        property var info:pos===8?[]:(snap.cells[b*8+7-pos]||[])
        width:pos===8?40:(panel.width-56)/8;height:(panel.height-128)/8;color:"transparent"
        Rectangle{anchors.fill:parent;anchors.margins:2;radius:5
-        color:!tile.info.length?"transparent":tile.info[0]?"#553c7d":"#272636"
+        color:!tile.info.length?"transparent":tile.info[0]?"#553c7d":"#30313c"
         border.width:tile.info[3]?3:1;border.color:tile.info[3]?"#ffdc79":tile.b===col&&tile.pos===bit?"white":"transparent"
         Rectangle{anchors.fill:parent;anchors.margins:3;radius:3;color:["transparent","#16735e","#a33759","#235dae"][tile.info[2]||0];opacity:tile.info[4]||0}
         Txt{anchors.centerIn:parent;font.pixelSize:15;text:tile.pos===8?"B"+tile.b:tile.info.length?tile.info[0]:"";color:tile.pos===8?purple:"white"}
@@ -157,11 +167,12 @@ ApplicationWindow {
   }
   Txt{color:purple;text:"B"+col+"  ·  bit "+bit+"     /     "+(cell.length?cell[1]+" flips":"—")+"     /     "+(snap.baseline?"Baseline set":"Since connect")+"          Byte history   ·   180 samples"}
   Canvas{id:graph;width:parent.width;height:88
-   onPaint:{let g=getContext("2d");g.fillStyle="#181724";g.fillRect(0,0,width,height);g.beginPath();g.strokeStyle="#bd94ff";g.lineWidth=2
+   onPaint:{let g=getContext("2d");g.fillStyle="#212229";g.fillRect(0,0,width,height);g.beginPath();g.strokeStyle="#bd94ff";g.lineWidth=2
     for(let i=0;i<snap.points.length;i++)g.lineTo(width*(180-snap.points.length+i)/180,height-4-snap.points[i]*(height-8)/255)
     g.stroke()}
   }
   Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
  }
- Capture { id:studio;anchors.fill:parent;visible:false;host:win }
+ Capture { id:studio;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;visible:false;host:win }
+}
 }
