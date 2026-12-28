@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- Circuit Canyon CANlab 0.1 | Initial offline virtual bus, byte scope and session recorder -->
+<meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>CANlab · Circuit Canyon</title>
+<style>
+*{box-sizing:border-box}body{background:#0c0d13;color:#eeeef7;font:15px system-ui;margin:0;--p:#bd97ff;--line:#2b2c39}header,section,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:15px 2.5%;background:#14151e;border-bottom:1px solid var(--line)}strong{font-size:23px;letter-spacing:-1px}b,em{color:var(--p);font-style:normal}small,footer{font:12px monospace;letter-spacing:1px;color:#aaaabd}button,select,input{color:inherit;font:inherit;background:#222431;border:1px solid #343646;border-radius:9px;padding:0 16px;height:46px;cursor:pointer;touch-action:manipulation}button:hover,select:hover{border-color:var(--p)}button:disabled{opacity:.4;cursor:default}.primary{background:#a976ff;color:#120e20;font-weight:700}.red{background:#fc6683;color:#180611}.push{margin-left:auto}main{padding:1.6% 2.5%}h2{margin:0;font-size:22px}article{border:1px solid var(--line);background:#151620;border-radius:14px;overflow:hidden;min-width:0}section{padding:15px}nav{margin-bottom:18px}.grid{display:grid;grid-template-columns:1.42fr 1fr;gap:16px}#rows{overflow:auto}.row{display:grid;grid-template-columns:1.9fr repeat(8,1fr);width:100%;border:0;border-radius:0;border-top:1px solid var(--line);height:clamp(44px,6.2vh,96px);align-items:center;text-align:center;background:none;font:clamp(14px,1.23vw,24px) monospace;padding:0 10px}.row span{padding:8px 0;border-radius:5px}.row:first-child{height:36px;color:#9699b0;font:12px monospace}.sel{background:#29213e;box-shadow:inset 4px 0 #b48aff}.hot{color:#68e1cb}.pick{background:#ad80fc;color:#130c1f}canvas{width:100%;height:26vh;display:block}#bits{display:flex;gap:5px;padding:12px}#bits span{flex:1;text-align:center;background:#212330;padding:10px 0;border-radius:6px;font:18px monospace}#bits .on{background:#50337d;color:#e5cfff}#seek{flex:1;accent-color:#b385ff;min-width:140px}#markers{display:flex;gap:8px;overflow:auto}#markers button{white-space:nowrap}footer{border-top:1px solid var(--line)}#state{color:#68e1cb}input[type=file]{display:none}#fileName{overflow-wrap:anywhere} @media(max-width:980px){.grid{grid-template-columns:1fr}header small{display:none}.row{height:46px}button,select{padding:0 11px}}
+</style>
+<header><strong><em>◢◢</em> CANlab</strong><small>CIRCUIT CANYON &nbsp; / &nbsp; 0.1</small><b class=push>◉ Virtual CAN</b><button id=openFile>Open capture</button><input type=file id=file accept=".json"><button id=save disabled>Export JSON</button></header>
+<main>
+<nav><h2>Bus monitor</h2><small id=state>LIVE</small><button class=push id=live disabled>Return live</button><button id=pause>Freeze</button><button id=mark disabled>⚑ Marker</button><button class=primary id=rec>● Record</button></nav>
+<div class=grid>
+<article><section><b>Frame activity</b><small class=push>HEX · DLC 8</small><select id=filter><option value="">All IDs</option></select></section><div id=rows><div class=row>ID<span>B0</span><span>B1</span><span>B2</span><span>B3</span><span>B4</span><span>B5</span><span>B6</span><span>B7</span></div></div></article>
+<article><section><b id=address></b><small class=push>BYTE SCOPE</small></section><section><strong id=value></strong><small>UNSIGNED · 0–255</small><select class=push id=windowSize><option value=100>10 sec</option><option value=300>30 sec</option><option value=600>60 sec</option></select></section>
+<canvas id=chart></canvas><section><small>BIT 7</small><small class=push>BIT 0</small></section><div id=bits></div><section><small>Tap any data byte to inspect its history.</small></section></article>
+</div>
+<article style="margin-top:16px"><section><b id=count>No capture</b><input type=range id=seek min=0 max=0 value=0 disabled aria-label="Playhead"><small id=time>0.0 s</small><select id=eventType><option>Event</option><option>Brake</option><option>Door</option><option>Hazards</option><option>Ignition</option></select></section><div id=markers></div></article>
+</main><footer>SIMULATED DATA ONLY &nbsp; / &nbsp; 10 Hz PER ID <span class=push id=fileName>Local session · Export before closing</span></footer>
+<script>
+const $=id=>document.getElementById(id),ids=['102','120','140','181','1A1','210','242','308','352','410'],hex=n=>n.toString(16).toUpperCase().padStart(2,'0');
+let source=[],capture=[],events=[],index=0,review=false,recording=false,paused=false,dirty=false,r=2,c=1,tick=0;
+function sample(){
+ let t=tick++/10;
+ return ids.map((_,i)=>[i*13,Math.round(110+65*Math.sin(t*.95+i)+26*Math.sin(t*3.2+i)+8*Math.cos(t*9)),Math.floor(t/(i+1))%2?16:0,0,Math.floor(t*9+i)%256,i%2?0:Math.floor(90+85*Math.sin(t*.3+i)),0,tick%16])
+}
+for(let i=0;i<101;i++)source.push(sample());
+const rows=ids.map((id,i)=>{
+ $('filter').add(new Option('0x'+id,i));let row=document.createElement('button');row.className='row';row.innerHTML='<b>0x'+id+'</b>'+'<span></span>'.repeat(8);
+ row.onclick=e=>{r=i;c=Math.max(0,[...row.children].indexOf(e.target)-1);draw()};$('rows').append(row);return row
+});
+function draw(){
+ let data=review?capture:source,k=review?index:data.length-1,frame=data[k],prev=data[k-1]||frame;
+ rows.forEach((row,i)=>{
+ row.hidden=false;row.style.display=$('filter').value!==''&&+$('filter').value!==i?'none':'grid';row.className='row'+(r===i?' sel':'');
+ frame[i].forEach((n,j)=>{let el=row.children[j+1];el.textContent=hex(n);el.className=i===r&&j===c?'pick':prev[i][j]!==n?'hot':''})
+ });
+ let v=frame[r][c];$('value').textContent=v+'  /  0x'+hex(v);$('address').textContent='0x'+ids[r]+'  ·  Byte '+c;
+ $('bits').innerHTML=v.toString(2).padStart(8,'0').split('').map(x=>'<span class="'+(+x?'on':'')+'">'+x+'</span>').join('');
+ let a=$('chart'),g=a.getContext('2d'),w=a.width=a.clientWidth*2,h=a.height=a.clientHeight*2,N=+$('windowSize').value;
+ g.fillStyle='#10111b';g.fillRect(0,0,w,h);g.fillStyle='#292938';
+ for(let j=1;j<10;j++)g.fillRect(j*w/10,0,1,h);
+ for(let j=1;j<5;j++)g.fillRect(0,j*h/5,w,1);
+ g.beginPath();for(let j=Math.max(0,k-N);j<=k;j++)g.lineTo(w*(1-(k-j)/N),h-6-(h-12)*data[j][r][c]/255);
+ g.strokeStyle='#ba90ff';g.lineWidth=4;g.stroke();g.lineTo(w,h);g.lineTo(w*Math.max(0,1-k/N),h);let grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#a874ff66');grad.addColorStop(1,'#a874ff03');g.fillStyle=grad;g.fill();
+ $('count').textContent=capture.length?capture.length*10+' frames':'No capture';$('seek').max=Math.max(0,capture.length-1);$('seek').value=review?index:$('seek').max;$('time').textContent=(+$('seek').value/10).toFixed(1)+' s';
+ $('state').textContent=recording?'RECORDING':review?'PLAYBACK':paused?'FROZEN':'LIVE';
+ $('pause').textContent=review?(paused?'Play':'Pause'):(paused?'Resume':'Freeze');$('pause').disabled=recording;
+ $('rec').textContent=recording?'■ Stop':'● Record';$('rec').className=recording?'red':'primary';
+ $('mark').disabled=!recording;$('live').disabled=!review;$('save').disabled=!capture.length||recording;$('seek').disabled=!capture.length||recording;$('openFile').disabled=recording
+}
+function markers(){
+ $('markers').replaceChildren();events.forEach(([i,name])=>{let b=document.createElement('button');b.textContent='⚑ '+name+' · '+i/10+'s';b.disabled=recording;b.onclick=()=>jump(i);$('markers').append(b)})
+}
+function jump(i){review=paused=true;index=i;draw()}
+$('filter').onchange=e=>{if(e.target.value)r=+e.target.value;draw()};
+$('windowSize').onchange=draw;window.onresize=draw;
+$('seek').oninput=e=>jump(+e.target.value);
+$('live').onclick=()=>{paused=review=false;draw()};
+$('pause').onclick=()=>{if(review&&paused&&index===capture.length-1)index=0;paused=!paused;draw()};
+$('rec').onclick=()=>{
+ if(recording){recording=false;markers();jump(capture.length-1);return}
+ if(dirty&&!confirm('Replace unexported capture?'))return;
+ paused=review=false;recording=dirty=true;capture=[source.at(-1)];events=[];markers();draw()
+};
+$('mark').onclick=()=>{events.push([capture.length-1,$('eventType').value]);markers();$('markers').scrollLeft=$('markers').scrollWidth};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({ids,intervalMs:100,capture,events})],{type:'application/json'}));a.download='CANlab-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dirty=false};
+$('openFile').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+ if(f.size>24000000)throw Error();
+ let d=JSON.parse(await f.text()),valid=(a,n)=>Array.isArray(a)&&a.length===n;
+ if(JSON.stringify(d.ids)!==JSON.stringify(ids)||d.intervalMs!==100||!Array.isArray(d.capture)||!d.capture.length||d.capture.length>36000||!d.capture.every(s=>valid(s,10)&&s.every(b=>valid(b,8)&&b.every(x=>Number.isInteger(x)&&x>=0&&x<=255)))||!Array.isArray(d.events)||!d.events.every(x=>valid(x,2)&&Number.isInteger(x[0])&&x[0]>=0&&x[0]<d.capture.length&&typeof x[1]==='string'))throw Error();
+ if(recording||dirty&&!confirm('Replace unexported capture?'))return;
+ capture=d.capture;events=d.events;dirty=false;markers();jump(0)
+ }catch{alert('Choose a CANlab 0.1 JSON capture.')}
+};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
+draw();setInterval(()=>{
+ if(!review&&paused)return;
+ source.push(sample());if(source.length>601)source.shift();
+ if(recording){capture.push(source.at(-1));if(capture.length>=36000){$('rec').click();return}}
+ if(review&&!paused){if(index<capture.length-1)index++;if(index===capture.length-1)paused=true}
+ if(!paused||review)draw()
+},100);
+</script>

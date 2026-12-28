@@ -1,0 +1,16 @@
+**/__pycache__/
+*.pyc
+*.app/
+*.zip
+*.spec
+build/
+dist/
+.venv/
+.env
+.DS_Store
+*.log
+!Cayenne-demo.log
+*.jsonl
+connections.json
+profiles.json
+active.dbc
