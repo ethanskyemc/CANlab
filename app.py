@@ -1,5 +1,6 @@
-# CANlab 0.5.4 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.6.0 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
+from projects import Projects
 import threading, os, sys, datetime, json, time
 from pathlib import Path
 import cantools
@@ -140,8 +141,8 @@ class Bridge(QObject):
         self.db = None
         self.note = 'No active.dbc'
         try:
-            if (root/'active.dbc').exists():
-                self.db = cantools.database.load_file(str(root/'active.dbc'))
+            if (lab.root/'active.dbc').exists():
+                self.db = cantools.database.load_file(str(lab.root/'active.dbc'))
                 self.note = 'DBC loaded'
         except Exception as e:
             self.note = str(e)
@@ -190,7 +191,7 @@ class Bridge(QObject):
             points=[(v>>int(plot[-1]))&1 for v in points]
         if key in frames and self.db and bus.name!='Demo':
             try:
-                msg = self.db.get_message_by_frame_id(int(ident,16))
+                msg = self.db.get_message_by_frame_id(int(ident,16) | (0x80000000 if len(ident)==8 else 0))
                 if msg.is_extended_frame == (len(ident)==8):
                     signals=['DBC '+sig.name for sig in msg.signals]
                     if plot in signals:
@@ -211,10 +212,12 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.5.4')
+app.setApplicationVersion('0.6.0')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
+projects=Projects(root,lab,bridge)
+ui.rootContext().setContextProperty('projects',projects)
 ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
 ui.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name('Main.qml'))))
@@ -226,6 +229,9 @@ if '--smoke-test' in sys.argv:
         import traceback
         try:
             window=ui.rootObjects()[0]
+            window.draft('A:310   B0 big16    +100.0%')
+            assert 'error' not in projects.execute('example','null')
+            assert projects.execute('track','"Speed-demo.csv"')['points']
             window.manager()
             bridge.savePreset('smoke',json.dumps([['Kvaser Mac','0','500000']]))
             assert bridge.presets()['smoke'][0][1]=='0'

@@ -1,4 +1,4 @@
-CANlab 0.5.3 | Apple Silicon
+CANlab 0.6.0 | Apple Silicon
 Open CANlab.app directly. You can copy it to Applications. This build is
 locally ad-hoc signed, not Developer ID notarized. No Python install needed.
 The app starts in Demo. Manage connections shows detected Kvaser and USB

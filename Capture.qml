@@ -98,7 +98,7 @@ Rectangle {
  function searchLogs(cross){
   contextRun=cross?"":Object.keys(report.runs)[runs.currentIndex]||""
   contextLog=logs.currentText
-  lab.analyze(contextLog,contextRun,source.currentIndex?"cue":"input",cross?attribute.currentText:"",vehicle.text,activity.currentIndex?activity.currentText:"")
+  lab.analyze(contextLog,contextRun,source.currentIndex?"cue":"input",cross?attribute.currentText:"",vehicle.text,activity.currentIndex?activity.currentText:"",phase.currentText)
   hits=[];busy=true
  }
  Timer{interval:25;repeat:true;running:root.running&&root.guided;onTriggered:{
@@ -242,6 +242,7 @@ Rectangle {
      C{id:attribute;model:Object.keys(cfg.fields).filter(k=>typeof cfg.fields[k]==="number"||k==="Cold start")}
      F{id:vehicle;placeholderText:"Vehicle or all"}
      C{id:activity;model:["All activity","Static","Drive","Hybrid"]}
+     C{id:phase;width:102;model:["First","Last"]}
      B{text:"Compare logs";onClicked:searchLogs(true)}
      B{text:"Hide high churn";checked:hideChurn;onClicked:hideChurn=!hideChurn}
     }
@@ -249,10 +250,11 @@ Rectangle {
     ListView{id:history;width:parent.width;height:parent.height-160;clip:true;spacing:4;model:hits.length?(hideChurn?hits.filter(h=>!h.includes("high churn")):hits):report.lines
      ScrollBar.vertical:ScrollBar{}
      delegate:Rectangle{required property string modelData;width:history.width-14;height:Math.max(48,desc.implicitHeight+18);color:"#211f30";radius:6
-      T{id:desc;x:12;anchors.verticalCenter:parent.verticalCenter;width:parent.width-(actions.visible?250:24);height:implicitHeight;wrapMode:Text.Wrap;text:modelData;elide:Text.ElideNone}
-      Row{id:actions;anchors.right:parent.right;visible:!!contextRun&&hits.length>0&&modelData.includes("n=");spacing:6
-       B{text:"Confirm";onClicked:message=lab.verify(contextLog,contextRun,modelData,"Confirmed")}
-       B{text:"Reject";onClicked:message=lab.verify(contextLog,contextRun,modelData,"Rejected")}
+      T{id:desc;x:12;anchors.verticalCenter:parent.verticalCenter;width:parent.width-(actions.visible?340:24);height:implicitHeight;wrapMode:Text.Wrap;text:modelData;elide:Text.ElideNone}
+      Row{id:actions;anchors.right:parent.right;visible:hits.length>0&&modelData.includes("n=");spacing:6
+       B{text:"DBC";onClicked:host.draft(modelData)}
+       B{visible:!!contextRun;text:"Confirm";onClicked:message=lab.verify(contextLog,contextRun,modelData,"Confirmed")}
+       B{visible:!!contextRun;text:"Reject";onClicked:message=lab.verify(contextLog,contextRun,modelData,"Rejected")}
       }
      }
     }

@@ -14,3 +14,4 @@ dist/
 connections.json
 profiles.json
 active.dbc
+!examples/Speed-demo.log

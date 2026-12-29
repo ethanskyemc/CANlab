@@ -68,7 +68,7 @@ class Lab(QObject):
                 out['Fuel %']=dict(value=round(100*d[3]/255,2),source='OBD '+key)
             if self.bridge.db:
                 try:
-                    msg=self.bridge.db.get_message_by_frame_id(int(key,16))
+                    msg=self.bridge.db.get_message_by_frame_id(int(key,16) | (0x80000000 if len(key)==8 else 0))
                     if msg.is_extended_frame!=(len(key)==8):
                         continue
                     for name,x in msg.decode(d,decode_choices=False).items():
@@ -177,15 +177,15 @@ class Lab(QObject):
             lines.append(str(e))
         return dict(runs=runs,lines=lines)
 
-    @pyqtSlot(str,str,str,str,str,str)
-    def analyze(self,stem,run,source,attribute,vehicle,activity):
+    @pyqtSlot(str,str,str,str,str,str,str)
+    def analyze(self,stem,run,source,attribute,vehicle,activity,phase):
         if self.busy:
             return
         self.busy=True
         def worker():
             try:
                 paths=[p for p in self.paths() if p.stem in allowed]
-                hits=compare(paths,attribute,vehicle,activity) if attribute else discover(next(p for p in paths if p.stem==stem),run,source)
+                hits=compare(paths,attribute,vehicle,activity,phase) if attribute else discover(next(p for p in paths if p.stem==stem),run,source)
                 self.output=hits or ['No matches. Check reference variation and sample count.']
             except Exception as e:
                 self.output=[str(e) or 'Select a recorded experiment']

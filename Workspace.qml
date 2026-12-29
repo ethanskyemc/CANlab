@@ -17,7 +17,7 @@ Rectangle {
  function go(n){
   if(studio.running)return
   if(page===n&&n>0)return
-  page=n;studio.visible=n>=4
+  page=n;studio.visible=n>=4&&n<=7
   if(studio.visible){host.frozen=false;host.refreshView();studio.openTab(n-4)}
   host.hunting=n===3
  }
@@ -51,22 +51,22 @@ Rectangle {
    }}
   }
  }
- property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"]]
+ property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"],["Projects","folder"],["DBC editor","file"],["GNSS","bars"]]
  Rectangle{visible:page>0;y:60;width:side;height:parent.height-60;color:"#1d1e25"
   Column{x:10;y:24;spacing:5
    Tag{x:11;text:"WORKSPACE";height:28;color:muted}
    Repeater{model:nav
     delegate:Rectangle{required property int index;required property var modelData
-     width:144;height:44;radius:7;property bool chosen:page===index+1
+     width:144;height:39;radius:7;property bool chosen:page===index+1
      color:chosen?"#362c49":hit.containsMouse?"#282933":"transparent"
      Glyph{x:10;anchors.verticalCenter:parent.verticalCenter;width:18;kind:modelData[1];ink:chosen?violet:muted}
-     L{x:37;height:44;text:modelData[0];font.pixelSize:13;color:chosen?violet:"#d4d5de";font.bold:chosen}
+     L{x:37;height:39;text:modelData[0];font.pixelSize:13;color:chosen?violet:"#d4d5de";font.bold:chosen}
      MouseArea{id:hit;anchors.fill:parent;hoverEnabled:true;onClicked:go(index+1)}
     }
    }
   }
   Column{x:18;anchors.bottom:parent.bottom;anchors.bottomMargin:20;spacing:12
-   Sub{width:135;text:vehicle||"No vehicle selected"}
+   Sub{width:135;text:host.projectName+" · "+(vehicle||"No vehicle")}
    Action{text:"Start screen";enabled:!studio.running;onClicked:go(0)}
   }
  }

@@ -72,17 +72,20 @@ def frames(path):
 def columns(rows):
     size=min(map(len,rows))
     for i,c in enumerate(zip(*rows)):
-        if min(c)==max(c):
-            if i+1<size and len({r[i+1] for r in rows})>1:
-                for order in ('little','big'):
-                    yield f'B{i} {order}16',[int.from_bytes(r[i:i+2],order) for r in rows]
-            continue
-        yield f'B{i}',c
-        for bit in range(8):
-            yield f'B{i}.{bit}',[(x>>bit)&1 for x in c]
+        if min(c)!=max(c):
+            yield f'B{i}',c
+            if min(c)<128<=max(c):
+                yield f'B{i} signed8',[x-256 if x>=128 else x for x in c]
+            for bit in range(8):
+                yield f'B{i}.{bit}',[(x>>bit)&1 for x in c]
         if i+1<size:
-            for order in ('little','big'):
-                yield f'B{i} {order}16',[int.from_bytes(r[i:i+2],order) for r in rows]
+            for order,label in [('little','LE'),('big','BE')]:
+                vals=[int.from_bytes(r[i:i+2],order) for r in rows]
+                if min(vals)==max(vals):
+                    continue
+                yield f'B{i} {order}16',vals
+                if min(vals)<32768<=max(vals):
+                    yield f'B{i} signed{label}16',[x-65536 if x>=32768 else x for x in vals]
 
 def rank(groups,minimum=20):
     hits=[]
@@ -144,11 +147,12 @@ def discover(path,run,source):
 def set_binary(values):
     return all(v in (0,1) for v in values)
 
-def compare(paths,attribute,vehicle,activity):
+def compare(paths,attribute,vehicle,activity,phase="First"):
     groups=collections.defaultdict(lambda:([],{'across logs':[]}))
     scales=set()
     for path in paths:
-        first=next((e for e in events(path) if e['kind']=='snapshot'),None)
+        snapshots=[e for e in events(path) if e['kind']=='snapshot']
+        first=snapshots[-1 if phase=='Last' else 0] if snapshots else None
         if not first:
             continue
         fields=first['fields']
@@ -165,7 +169,12 @@ def compare(paths,attribute,vehicle,activity):
                 raise ValueError('Mixed gauge estimates and physical readings. Narrow the filters.')
         rows=collections.defaultdict(list)
         for t,key,data in frames(path):
-            if t>=first['t'] and data and len(rows[key])<50:
+            if phase=='Last':
+                if t>first['t']:
+                    break
+                if data:
+                    rows.setdefault(key,collections.deque(maxlen=50)).append(data)
+            elif t>=first['t'] and data and len(rows[key])<50:
                 rows[key].append(data)
         for key,series in rows.items():
             groups[key][0].append(bytes(statistics.median_low(c) for c in zip(*series)))
