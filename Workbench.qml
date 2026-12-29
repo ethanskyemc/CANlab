@@ -1,4 +1,4 @@
-// CANlab 0.6.0 | Project library, DBC drafting and GPS speed correlation
+// CANlab 0.6.1 | Project library, DBC drafting and GPS speed correlation
 import QtQuick
 import QtQuick.Controls
 Rectangle {
@@ -13,8 +13,6 @@ Rectangle {
  property string status:""
  property bool error:false
  property bool working:false
- property string savedText:""
- property bool dirty:editor.text!==savedText
  property color accent:"#c79eff"
  component L:Text{color:"#ecebf6";font.pixelSize:15;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
  component Hint:L{color:"#aaa8bf";font.pixelSize:13}
@@ -31,11 +29,6 @@ Rectangle {
   error=!!r.error
   if(r.error||r.status)status=r.error||r.status
   if(r.error)return r
-  if(r.text!==undefined){
-   editor.text=r.text
-   if(action==="switch"||action==="read")savedText=editor.text
-  }
-  if(action==="save")savedText=editor.text
   if(action==="switch"){
    studio.attributes={};points=[];hits=[];studio.reload();host.note=""
   }
@@ -45,26 +38,18 @@ Rectangle {
   if(r.running!==undefined)working=r.running
   return r
  }
- function fill(hit){
-  let f=call("candidate",hit)
-  if(f.error)return
-  frame.text=f.ident;start.text=String(f.start);length.text=String(f.length)
-  endian.currentIndex=f.big?1:0;sign.checked=f.signed
-  signalName.text="";scaleValue.text="1";offset.text="0";unit.text=""
-  status="Candidate   •   "+hit+"   •   Check DLC and scaling."
- }
- Component.onCompleted:{refresh();call("read","")}
+ Component.onCompleted:{refresh()}
  onPageChanged:if(page>=8&&projects){
   refresh()
-  if(!working){error=false;status=page===8?"Recordings, GNSS tracks and DBC files are stored by project.":page===9?"Draft changes here. Save to use the database in the monitor.":"Choose a track and CAN recording from the same drive."}
+  if(!working){error=false;status=page===8?"Recordings, GNSS tracks and DBC files are stored by project.":"Choose a track and CAN recording from the same drive."}
   if(page===10)route.requestPaint()
  }
  Timer{repeat:true;running:w.working;interval:250;onTriggered:{let r=w.call("results","");if(r.error)w.working=false}}
  Column{
   x:24;y:16;width:parent.width-48;spacing:12
   Row{width:parent.width
-   L{width:parent.width-300;font.pixelSize:26;font.bold:true;text:page===8?"Projects":page===9?"DBC editor":"GNSS review"}
-   L{width:300;height:34;color:accent;horizontalAlignment:Text.AlignRight;text:inventory.current+(dirty?"    •   Unsaved DBC":"")}
+   L{width:parent.width-300;font.pixelSize:26;font.bold:true;text:page===8?"Projects":"GNSS review"}
+   L{width:300;height:34;color:accent;horizontalAlignment:Text.AlignRight;text:inventory.current}
   }
   L{width:parent.width;height:26;text:w.status;color:w.error?"#ff9ca9":"#88dfc5"}
   Item{width:parent.width;height:w.height-120
@@ -74,12 +59,12 @@ Rectangle {
       L{font.bold:true;text:"Capture workspace"}
       Row{spacing:10
        Selector{id:project;width:220;model:inventory.projects;currentIndex:Math.max(0,model.indexOf(inventory.current))}
-       B{text:"Open";enabled:!dirty&&!working;onClicked:w.call("switch",project.currentText)}
+       B{text:"Open";enabled:!working;onClicked:w.call("switch",project.currentText)}
        B{text:"Add demo pair";onClicked:w.call("example","")}
        F{id:projectName;width:185;placeholderText:"New project name"}
-       B{text:"Create and open";primary:true;enabled:!dirty&&!working&&!!projectName.text.trim()&&!inventory.projects.includes(projectName.text.trim());onClicked:w.call("switch",projectName.text.trim())}
+       B{text:"Create and open";primary:true;enabled:!working&&!!projectName.text.trim()&&!inventory.projects.includes(projectName.text.trim());onClicked:w.call("switch",projectName.text.trim())}
       }
-      Hint{text:dirty?"Save or discard DBC changes before switching.":inventory.folder||""}
+      Hint{text:inventory.folder||""}
      }
     }
     Row{width:parent.width;spacing:14
@@ -91,40 +76,6 @@ Rectangle {
        ListView{x:16;y:62;width:parent.width-32;height:parent.height-78;clip:true;model:modelData[2];ScrollBar.vertical:ScrollBar{}
         delegate:L{required property string modelData;width:ListView.view.width-16;height:38;text:modelData}
        }
-      }
-     }
-    }
-   }
-   Column{anchors.fill:parent;visible:page===9;spacing:10
-    Row{spacing:10
-     B{text:"Import DBC";enabled:!dirty;onClicked:w.call("import","dbc")}
-     B{text:dirty?"Discard draft":"Reload";onClicked:w.call("read","")}
-     B{text:"Validate";onClicked:w.call("validate",editor.text)}
-     B{text:"Save and activate";primary:true;enabled:dirty&&!!editor.text.trim();onClicked:w.call("save",editor.text)}
-     Hint{height:40;text:"Saves a backup of the previous project DBC."}
-    }
-    Row{width:parent.width;spacing:14
-     Tile{width:parent.width-356;height:w.height-180
-      ScrollView{anchors.fill:parent;anchors.margins:12;clip:true
-       TextArea{id:editor;selectByMouse:true;wrapMode:TextEdit.NoWrap;font.family:"monospace";font.pixelSize:14;color:"#e6e1f9";placeholderText:"Import a DBC or add your first signal.";background:null}
-      }
-     }
-     Tile{width:342;height:w.height-180
-      Column{x:16;y:16;spacing:9
-       L{font.bold:true;text:"Signal definition"}
-       Hint{text:"CAN ID (hex)                         New frame bytes"}
-       Row{spacing:10
-        F{id:frame;width:150;placeholderText:"123"}
-        F{id:dlc;width:145;text:"8"}
-       }
-       F{id:signalName;width:305;placeholderText:"Signal name"}
-       Hint{text:"Start bit                                  Length (bits)"}
-       Row{spacing:10;F{id:start;width:150;text:"0"}F{id:length;width:145;text:"8"}}
-       Row{spacing:6;Selector{id:endian;width:180;model:["Little endian","Big endian"]}CheckBox{id:sign;text:"Signed";palette.windowText:"white"}}
-       Hint{text:"Scale                      Offset                     Unit"}
-       Row{spacing:8;F{id:scaleValue;width:96;text:"1"}F{id:offset;width:96;text:"0"}F{id:unit;width:96;placeholderText:"km/h"}}
-       B{text:"Add to draft";primary:true;onClicked:w.call("add",{text:editor.text,ident:frame.text,dlc:dlc.text,name:signalName.text,start:start.text,length:length.text,big:endian.currentIndex===1,signed:sign.checked,scale:scaleValue.text,offset:offset.text,unit:unit.text})}
-       Hint{text:"Use 8 hex digits for extended IDs."}
       }
      }
     }

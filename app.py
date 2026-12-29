@@ -1,4 +1,4 @@
-# CANlab 0.6.0 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.6.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
 from lab import Lab
 from projects import Projects
 import threading, os, sys, datetime, json, time
@@ -212,7 +212,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.0')
+app.setApplicationVersion('0.6.1')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -229,7 +229,9 @@ if '--smoke-test' in sys.argv:
         import traceback
         try:
             window=ui.rootObjects()[0]
-            window.draft('A:310   B0 big16    +100.0%')
+            projects.openEditor('')
+            assert projects.editor.isVisible()
+            projects.editor.close()
             assert 'error' not in projects.execute('example','null')
             assert projects.execute('track','"Speed-demo.csv"')['points']
             window.manager()

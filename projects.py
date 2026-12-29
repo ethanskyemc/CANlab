@@ -1,4 +1,4 @@
-# CANlab 0.6.0 | Project folders, DBC revisions and GNSS review
+# CANlab 0.6.1 | Project folders, DBC revisions and GNSS review
 import json
 import re
 import shutil
@@ -22,6 +22,21 @@ class Projects(QObject):
         self.busy=False
         self.original=None
         self.points=[]
+
+    @pyqtSlot(str)
+    def openEditor(self,hit):
+        from dbc_window import DatabaseWindow
+        from PyQt6.QtWidgets import QMessageBox
+        try:
+            if not getattr(self,'editor',None) or not self.editor.isVisible():
+                self.editor=DatabaseWindow(self)
+            self.editor.show()
+            self.editor.raise_()
+            self.editor.activateWindow()
+            if hit:
+                self.editor.candidate(hit)
+        except Exception as error:
+            QMessageBox.warning(None,'DBC editor',str(error))
 
     @pyqtSlot(result='QVariantMap')
     def state(self):

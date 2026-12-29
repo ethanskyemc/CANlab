@@ -29,7 +29,7 @@ ApplicationWindow {
  property var choices:["Byte","LE16","BE16","Bit 0","Bit 1","Bit 2","Bit 3","Bit 4","Bit 5","Bit 6","Bit 7"]
  property var filters:["","",""]
  property int channel:channelBox.currentIndex
- function draft(hit){desk.go(9);work.fill(hit)}
+ function draft(hit){projects.openEditor(hit)}
  property string projectName:work.inventory.current||"Default"
  function manager(){if(!snap.rec)connections.open()}
  function connected(kind){

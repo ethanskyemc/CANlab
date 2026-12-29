@@ -16,6 +16,7 @@ Rectangle {
  color:"#18191f"
  function go(n){
   if(studio.running)return
+  if(n===9){projects.openEditor("");return}
   if(page===n&&n>0)return
   page=n;studio.visible=n>=4&&n<=7
   if(studio.visible){host.frozen=false;host.refreshView();studio.openTab(n-4)}
