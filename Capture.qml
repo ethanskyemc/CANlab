@@ -48,6 +48,10 @@ Rectangle {
   let v=(attributes[key]||{}).value
   put(key,v==="Open"?"Closed":v==="Closed"?"":"Open")
  }
+ function editVehicle(){
+  let result=lab.vehicle(JSON.stringify(attributes))
+  if(result.Vehicle){attributes=result;message="Vehicle updated. Save profile in Log details to keep it."}
+ }
  function stageFields(){return lab.snapshot(JSON.stringify(attributes))}
  function put(key,v,source="Manual"){
   let copy=Object.assign({},attributes)
@@ -111,7 +115,10 @@ Rectangle {
  Column{
   x:20;y:14;width:parent.width-40;spacing:10
   QtObject{id:tabs;property int currentIndex:0}
-  T{text:["Log details","Trigger coach","Recordings","Vehicle"][tabs.currentIndex];font.pixelSize:25;font.bold:true}
+  Row{spacing:18
+   T{text:["Log details","Trigger coach","Recordings","Vehicle"][tabs.currentIndex];font.pixelSize:25;font.bold:true}
+   B{visible:tabs.currentIndex===0||tabs.currentIndex===3;text:attributes.VIN?"Vehicle details · •••• "+attributes.VIN.value.slice(-4):"VIN decoder";onClicked:root.editVehicle()}
+  }
   T{width:parent.width;height:26;color:live?"#ff91a9":"#8ddac5";text:host.active+"    /    "+(live?"REC   "+host.snap.total+" frames":"Standby")+"      "+message}
   Item{width:parent.width;height:root.height-120
    Column{anchors.fill:parent;visible:tabs.currentIndex===0;spacing:10

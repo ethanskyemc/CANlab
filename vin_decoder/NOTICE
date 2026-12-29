@@ -1,0 +1,4 @@
+Adapted from https://github.com/Wal33D/nhtsa-vin-decoder
+c3dbbbdaed71aa8a6c352aa9f35f7be28af7aa65 (MIT, see LICENSE)
+CANlab uses the Python single-VIN decoder and WMI table with package-relative
+imports. Removed caching, batch and secondary API methods, and demo code.

@@ -1,4 +1,4 @@
-# CANlab 0.6.1 - global search, live bit inspector, initial Qt bridge and automatic DBC loading
+# CANlab 0.6.2 - VIN profiles and opt-in decoding
 from lab import Lab
 from projects import Projects
 import threading, os, sys, datetime, json, time
@@ -212,7 +212,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.1')
+app.setApplicationVersion('0.6.2')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -228,6 +228,14 @@ if '--smoke-test' in sys.argv:
     def check_launch():
         import traceback
         try:
+            from vin import VehicleDialog
+            dialog=VehicleDialog({})
+            dialog.show()
+            dialog.vin.setText('1HGCM82633A004352')
+            dialog.offline.click()
+            assert dialog.table.rowCount() and dialog.name.text()
+            dialog.apply.click()
+            assert dialog.attrs['VIN']['value']=='1HGCM82633A004352'
             window=ui.rootObjects()[0]
             projects.openEditor('')
             assert projects.editor.isVisible()

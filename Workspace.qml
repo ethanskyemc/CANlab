@@ -98,7 +98,7 @@ Rectangle {
      Row{spacing:10
       Selector{width:start.width*.31;height:40;model:["Choose a vehicle"].concat(Object.keys(studio.cfg.profiles));displayText:vehicle||"Choose a vehicle"
        onActivated:{if(!currentIndex)return;studio.attributes=studio.cfg.profiles[currentText];go(1)}}
-      Action{text:"+   Add vehicle";primary:true;onClicked:{studio.attributes={};go(4)}}
+      Action{text:"+   Add vehicle";primary:true;onClicked:{studio.attributes={};go(4);studio.editVehicle()}}
      }
     }
    }

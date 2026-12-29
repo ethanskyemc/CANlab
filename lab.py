@@ -26,6 +26,12 @@ class Lab(QObject):
     def setup(self):
         return dict(order=list(FIELDS),fields=FIELDS,presets=PRESETS,profiles=self.profiles)
 
+    @pyqtSlot(str,result='QVariantMap')
+    def vehicle(self,payload):
+        from vin import VehicleDialog
+        dialog=VehicleDialog(json.loads(payload))
+        return dialog.attrs if dialog.exec() else {}
+
     @pyqtSlot(str,result=str)
     def profile(self,payload):
         try:
@@ -33,10 +39,14 @@ class Lab(QObject):
             name=data['Vehicle']['value'].strip()
             if not name:
                 return 'Enter a vehicle'
-            self.profiles[name]=data
+            old=self.profiles.get(name,{}).get('VIN',{}).get('value')
+            if old and old != data.get('VIN',{}).get('value'):
+                return 'Name already used for another VIN. Choose a different name.'
+            updated={**self.profiles,name:data}
             tmp=self.config.with_suffix('.tmp')
-            tmp.write_text(json.dumps(self.profiles))
+            tmp.write_text(json.dumps(updated))
             tmp.replace(self.config)
+            self.profiles=updated
             return 'Profile saved'
         except Exception as e:
             return 'Enter a vehicle' if isinstance(e,KeyError) else str(e)
@@ -44,7 +54,11 @@ class Lab(QObject):
     @pyqtSlot(str,result=str)
     def snapshot(self,payload):
         try:
-            self.fields=json.loads(payload)
+            fields=json.loads(payload)
+            private=fields.pop('VIN',{})
+            if private.get('value') and private['value'] in fields.get('Vehicle',{}).get('value','').upper():
+                return 'Remove the VIN from the vehicle name before recording'
+            self.fields=fields
             if self.stream:
                 write_event(self.stream,'snapshot',fields={**self.measured(),**self.fields})
                 return 'Snapshot saved'
