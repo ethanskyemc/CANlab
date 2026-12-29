@@ -50,7 +50,7 @@ Rectangle {
  }
  function editVehicle(){
   let result=lab.vehicle(JSON.stringify(attributes))
-  if(result.Vehicle){attributes=result;message="Vehicle updated. Save profile in Log details to keep it."}
+  if(result.Vehicle){attributes=result;message="Vehicle updated. Save profile in Log details to keep it.";details.refresh()}
  }
  function stageFields(){return lab.snapshot(JSON.stringify(attributes))}
  function put(key,v,source="Manual"){
@@ -90,7 +90,7 @@ Rectangle {
   if(guided)advance()
   if(analog)send("input",{value:shape.currentIndex<2?axis.value:dial.value});else pad.forceActiveFocus()
  }
- function openTab(n){tabs.currentIndex=n;if(n===2)reload()}
+ function openTab(n){tabs.currentIndex=n;if(n===0)details.refresh();if(n===2)reload()}
  function reload(){
   logs.model=lab.logs()
   readLog()
@@ -110,7 +110,7 @@ Rectangle {
   if(!remaining)advance()
  }}
  Timer{interval:200;repeat:true;running:busy;onTriggered:{let result=lab.results();if(result.length){hits=result;busy=false}}}
- onLiveChanged:if(!live)attributes={}
+ onLiveChanged:if(!live){attributes={};details.undo=null;details.refresh()}
  onVisibleChanged:if(visible){message="";if(tabs.currentIndex===2)reload()}
  Column{
   x:20;y:14;width:parent.width-40;spacing:10
@@ -121,48 +121,7 @@ Rectangle {
   }
   T{width:parent.width;height:26;color:live?"#ff91a9":"#8ddac5";text:host.active+"    /    "+(live?"REC   "+host.snap.total+" frames":"Standby")+"      "+message}
   Item{width:parent.width;height:root.height-120
-   Column{anchors.fill:parent;visible:tabs.currentIndex===0;spacing:10
-    Row{spacing:8
-     C{id:profiles;model:["Load profile"].concat(Object.keys(cfg.profiles));onActivated:if(currentIndex)attributes=cfg.profiles[currentText]}
-     B{text:"Save profile";onClicked:{message=lab.profile(JSON.stringify(attributes));cfg=lab.setup()}}
-     B{text:"Read bus";onClicked:{let m=lab.measured();attributes=Object.assign({},attributes,m);message=Object.keys(m).length+" recent readings"}}
-     B{text:"Clear";onClicked:attributes={}}
-     B{text:live?"Add snapshot":"Use at start";checked:true;onClicked:message=stageFields()}
-    }
-    T{height:24;font.pixelSize:14;text:"Blank = unknown    •    Drag a gauge to estimate position, or enter a reading.    FL / FR / RL / RR are vehicle corners.";color:accent}
-    GridView{id:form;width:parent.width;height:parent.height-90;clip:true;cellWidth:Math.floor(width/Math.max(2,Math.floor(width/440)));cellHeight:110
-     model:cfg.order||Object.keys(cfg.fields);cacheBuffer:3000
-     ScrollBar.vertical:ScrollBar{}
-     delegate:Rectangle{
-      id:field;required property string modelData
-      property var spec:cfg.fields[modelData]
-      property var entry:root.attributes[modelData]||{}
-      property var val:entry.value===undefined?"":entry.value
-      property bool multi:typeof spec==="string"
-      property bool choice:Array.isArray(spec)&&spec.length>0
-      width:form.cellWidth-12;height:100;radius:10;color:"#212229"
-      T{x:14;text:field.modelData;font.bold:true}
-      T{anchors.right:parent.right;anchors.rightMargin:14;text:field.entry.source||"Unknown";color:accent}
-      Row{x:12;y:44;spacing:8
-       C{visible:field.choice;model:field.choice?["Unknown"].concat(field.spec):[];currentIndex:Math.max(0,model.indexOf(field.val));onActivated:put(field.modelData,currentIndex?currentText:"")}
-       F{visible:!field.choice&&!field.multi;width:field.spec>0?108:field.width-28
-        text:field.entry.source==="Estimated"?"":String(field.val)
-        placeholderText:typeof field.spec==="number"?"Actual":"Enter text"
-        onTextEdited:put(field.modelData,text)}
-       RangeControl{visible:typeof field.spec==="number"&&field.spec>0;width:185;from:0;to:field.spec===16?16:100;stepSize:1
-        value:field.entry.source==="Estimated"||field.modelData.endsWith("%")?Number(field.val)*to/100:0
-        onMoved:put(field.modelData,value*100/to,"Estimated")}
-       T{visible:field.entry.source==="Estimated";text:field.spec===16?Math.round(Number(field.val)*.16)+"/16":field.val+"%"}
-       C{visible:field.multi;width:165;model:field.multi?field.spec.split(","):[];onActivated:{
-        let list=field.val&&field.val!=="Off"?field.val.split(","):[]
-        let i=list.indexOf(currentText);if(i<0)list.push(currentText);else list.splice(i,1)
-        put(field.modelData,list.join(","))}}
-       T{visible:field.multi;width:field.width-275;text:field.val||"Select to toggle";font.pixelSize:13;wrapMode:Text.Wrap}
-       B{visible:field.multi;text:"Off";onClicked:put(field.modelData,"Off")}
-      }
-     }
-    }
-   }
+   LogDetails{id:details;cap:root;anchors.fill:parent;visible:tabs.currentIndex===0}
    Column{anchors.fill:parent;visible:tabs.currentIndex===1;spacing:8
     Row{spacing:8;enabled:!running
      F{id:titleInput;placeholderText:"Action name";width:205}

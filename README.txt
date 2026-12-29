@@ -1,4 +1,4 @@
-CANlab 0.6.2 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+CANlab 0.6.3 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
 Read QUICKSTART.txt first for 0.5.0 connections, settings and limitations.
 Run bash install.sh from this folder. Keep folder in place for launcher.
 Start in Demo. Record, tap bytes, stop. Logs use host receive time.
@@ -27,7 +27,8 @@ Keep your 0.4 folder as a backup. On an already provisioned Pi, run bash run.sh
 from the new folder (if 0.4 used a private .venv, run bash install.sh again).
 The installer updates the desktop launcher. Existing ~/CANlabData files stay in place.
 
-Choose Log details from the start screen. Start with Vehicle and Activity. Save profile
+Choose Log details from the start screen. Start with Vehicle and Activity in Session.
+Fields are grouped on the left; search by name or open Filled in to check them. Save profile
 stores ALL entered values locally by vehicle name, replacing that profile.
 Check stale values after loading. Blank fields are unknown. Fuel uses 16
 increments, other position estimates are percentages of gauge travel, not
@@ -37,7 +38,7 @@ lighting/climate items to toggle them. Off means none selected.
 
 Record starts a candump .log plus a same-name .jsonl timeline. Keep both.
 Use Add snapshot after changing details during a capture, including before
-Stop if you want a final state. Timestamps use host Unix time. Read bus merges
+Stop if you want a final state. Timestamps use host Unix time. Read from bus merges
 recent measurements, overwriting matching fields. Snapshot autofill only fills
 blanks. Receive-only: no PID requests. Supports observed standard 7E8–7EF
 Mode 01 PID 2F replies and selected exact DBC names/units (see lab.py).

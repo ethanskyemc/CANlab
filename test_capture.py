@@ -16,6 +16,10 @@ class TestCapture(unittest.TestCase):
         with self.assertRaises(ValueError):
             sequence('oops',1,1,1)
 
+    def test_sections(self):
+        grouped=[name for _,names in SECTIONS for name in names]
+        self.assertEqual(sorted(grouped),sorted(FIELDS))
+
     def test_analysis(self):
         with tempfile.TemporaryDirectory() as folder:
             paths=[]

@@ -19,6 +19,16 @@ for corner in ('FL','FR','RL','RR'):
     FIELDS['Window '+corner+' %']=100
 FIELDS['Hood']=FIELDS['Trunk / tailgate']=['Closed','Open']
 
+# Log details page groups. Every field belongs to exactly one section.
+SECTIONS=[
+ ['Session',['Vehicle','Activity','Cold start','Equipment','Notes','Photo path']],
+ ['Engine',['Ignition','Idle rpm','Runtime s','Off time min','Coolant °F','Oil °F','Oil psi','Battery V','Ambient °F']],
+ ['Fuel & distance',['Fuel %','Range mi','Odometer mi']],
+ ['Driver controls',['Gear','Parking brake','Steering °','Brake %','Accelerator %']],
+ ['Body & tires',[kind+' '+c+unit for kind,unit in (('Tire',' psi'),('Door',''),('Window',' %')) for c in ('FL','FR','RL','RR')]
+   +['Hood','Trunk / tailgate','Occupied','Belts fastened']],
+ ['Climate & lights',['Climate','Setpoint °F','Fan speed','Lighting']]]
+
 PRESETS={'Signature':'1 2 3 H 3 2 1 H','Momentary':'1 1 1','Toggle':'1 1 1 1',
  'Long press':'H H','Double tap':'2 2','Analog sweep':'Up Down Up Down',
  'Stepped':'25 50 75 100 75 50 25 0','Steering':'Left Center Right Center',

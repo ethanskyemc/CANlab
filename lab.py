@@ -1,7 +1,7 @@
 # CANlab 0.5.0 | Qt bridge for capture and review
 import json, threading, time, datetime, re
 from PyQt6.QtCore import QObject, pyqtSlot
-from capture import FIELDS, PRESETS, sequence, events, write_event, discover, compare
+from capture import FIELDS, PRESETS, SECTIONS, sequence, events, write_event, discover, compare
 
 class Lab(QObject):
     @pyqtSlot()
@@ -24,7 +24,7 @@ class Lab(QObject):
 
     @pyqtSlot(result='QVariantMap')
     def setup(self):
-        return dict(order=list(FIELDS),fields=FIELDS,presets=PRESETS,profiles=self.profiles)
+        return dict(order=list(FIELDS),fields=FIELDS,presets=PRESETS,sections=SECTIONS,profiles=self.profiles)
 
     @pyqtSlot(str,result='QVariantMap')
     def vehicle(self,payload):
