@@ -1,4 +1,4 @@
-// CANlab 0.6.3 | Log details: grouped capture profile editor
+// CANlab 0.6.4 | Log details: grouped capture profile editor
 import QtQuick
 import QtQuick.Controls
 Item {
@@ -38,28 +38,11 @@ Item {
  Component.onCompleted:refresh()
  onVisibleChanged:if(visible)refresh()
 
- component T: Text {color:"#edeafa";font.pixelSize:14;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
- component B: Button {
-  id:b;property bool primary:false;height:38;implicitWidth:label.implicitWidth+28;opacity:enabled?1:.4
-  contentItem:T{id:label;text:b.text;font.bold:b.primary;color:b.primary?"#28183d":"#f3edff";horizontalAlignment:Text.AlignHCenter}
-  background:Rectangle{radius:7;color:b.primary?(b.down?"#9269cc":"#c39afa"):(b.down?"#4d396d":b.hovered?"#39384a":"#2a2b35");border.color:b.primary||b.activeFocus?"#c39afa":"#434353"}
- }
- component Chip: Button {
-  id:chip;height:32;implicitWidth:Math.max(38,word.implicitWidth+20)
-  contentItem:T{id:word;text:chip.text;font.pixelSize:13;font.bold:chip.checked;color:chip.checked?"#28183d":"#d9d6e6";horizontalAlignment:Text.AlignHCenter}
-  background:Rectangle{radius:6;color:chip.checked?"#c39afa":chip.hovered?"#353544":"#24252e";border.color:chip.checked||chip.activeFocus?"#c39afa":"#41414f"}
- }
- component F: TextField {
-  id:input;height:34;leftPadding:11;font.pixelSize:14;selectByMouse:true
-  color:"#f2edf9";placeholderTextColor:"#77758a"
-  background:Rectangle{color:"#191a21";radius:6;border.color:input.activeFocus?"#c39afa":"#3b3c49"}
- }
- component Gauge: Slider {
-  id:sl;height:32
-  background:Rectangle{x:sl.leftPadding;y:sl.height/2-2;width:sl.availableWidth;height:4;radius:2;color:"#41404f"
-   Rectangle{width:sl.visualPosition*parent.width;height:4;radius:2;color:"#c39afa"}}
-  handle:Rectangle{x:sl.leftPadding+sl.visualPosition*(sl.availableWidth-width);y:(sl.height-height)/2;width:15;height:15;radius:8;color:"#d7b9ff";border.color:sl.activeFocus?"#ffffff":"#a681d7"}
- }
+ component T: UiText {}
+ component B: UiButton {}
+ component Chip: UiChip {}
+ component F: UiField {}
+ component Gauge: UiGauge {}
  component Choices: Row {
   id:choices;property string key;property var options:[]
   property var value:(page.cap.attributes[key]||{}).value

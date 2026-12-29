@@ -60,7 +60,11 @@ class TestCapture(unittest.TestCase):
             lab.snapshot('{}')
             lab.record()
             self.assertEqual(len(lab.logs()),1)
-            self.assertEqual(len(lab.review(lab.logs()[0])['runs']),1)
+            report=lab.review(lab.logs()[0])
+            self.assertEqual(len(report['runs']),1)
+            self.assertEqual([row['kind'] for row in report['events']],['Details','Experiment','Input','Input','Details','Ended'])
+            self.assertEqual(lab.preview('1 H',1,1,1)['count'],len(sequence('1 H',1,1,1)))
+            self.assertIn('error',lab.preview('oops',1,1,1))
             self.assertEqual([e['kind'] for e in events(lab.paths()[0])],['snapshot','begin','input','input','snapshot','end'])
             self.assertEqual(next(frames(lab.paths()[0]))[2],b'\x08')
 

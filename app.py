@@ -1,4 +1,4 @@
-# CANlab 0.6.3 - Grouped log details
+# CANlab 0.6.4 - Workspace page redesigns
 from lab import Lab
 from projects import Projects
 import threading, os, sys, datetime, json, time
@@ -212,7 +212,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.3')
+app.setApplicationVersion('0.6.4')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)

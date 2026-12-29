@@ -135,6 +135,14 @@ class Lab(QObject):
         except Exception as e:
             return str(e)
 
+    @pyqtSlot(str,float,float,float,result='QVariantMap')
+    def preview(self,pattern,prep,rest,hold):
+        try:
+            steps=sequence(pattern,prep,rest,hold)
+            return dict(count=len(steps),seconds=sum(step[1] for step in steps))
+        except ValueError as e:
+            return dict(error=str(e))
+
     @pyqtSlot(str,str,str,float,float,float,result='QVariantMap')
     def begin(self,name,mode,pattern,prep,rest,hold):
         try:
@@ -178,6 +186,8 @@ class Lab(QObject):
     def review(self,stem):
         runs={}
         lines=[]
+        rows=[]
+        names=dict(snapshot='Details',begin='Experiment',end='Ended',input='Input',cue='Cue',review='Review')
         try:
             for e in events(next(p for p in self.paths() if p.stem==stem)):
                 when=datetime.datetime.fromtimestamp(e['t']).strftime('%H:%M:%S.%f')[:-3]
@@ -187,9 +197,16 @@ class Lab(QObject):
                     lines.append(when+'  '+ '  ·  '.join(f"{k} {v['value']} ({v['source']})" for k,v in e['fields'].items()))
                 else:
                     lines.append(f"{when}  {e['kind']}  {e.get('label',e.get('name',''))}  {e.get('value','')}")
+                text=lines[-1][len(when):].strip()
+                if e['kind']!='snapshot':
+                    text=f"{e.get('label',e.get('name',''))}  {e.get('value','')}".strip()
+                if e['kind']=='snapshot' and not text:
+                    text='No details entered'
+                rows.append(dict(time=when,kind=names.get(e['kind'],e['kind']),text=text))
         except Exception as e:
             lines.append(str(e))
-        return dict(runs=runs,lines=lines)
+            rows.append(dict(time='',kind='Error',text=str(e)))
+        return dict(runs=runs,lines=lines,events=rows)
 
     @pyqtSlot(str,str,str,str,str,str,str)
     def analyze(self,stem,run,source,attribute,vehicle,activity,phase):

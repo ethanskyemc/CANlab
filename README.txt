@@ -1,4 +1,4 @@
-CANlab 0.6.3 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+CANlab 0.6.4 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
 Read QUICKSTART.txt first for 0.5.0 connections, settings and limitations.
 Run bash install.sh from this folder. Keep folder in place for launcher.
 Start in Demo. Record, tap bytes, stop. Logs use host receive time.
@@ -54,8 +54,8 @@ Mark real presses using the pad or Space with pad focus. End experiment
 leaves recording active. Analog records changes, with optional spring return.
 Use stationary tests or have a passenger operate the app.
 Demo check: in Manual, wait 2 seconds, hold the pad 1 second, release,
-repeat at irregular intervals, wait 2 seconds, end and stop. Review > Actual
-input > Rank signals should include 123 B4.3. Confirm/Reject appends a note.
+repeat at irregular intervals, wait 2 seconds, end and stop. Recordings > Find signals >
+Actual input > Rank signals should include 123 B4.3. Confirm/Reject appends a note.
 
 Review scans completed paired logs. Ranking uses signed Pearson correlation
 on individual bits, bytes and adjacent unsigned 16-bit words in both orders.
