@@ -1,4 +1,4 @@
-# CANlab 0.6.6 - VehicleLab simulator
+# CANlab 0.6.7 - VehicleLab simulator
 from lab import Lab
 from projects import Projects
 from dbc_window import Editor
@@ -116,6 +116,26 @@ class Bridge(QObject):
     @pyqtSlot(result='QVariantMap')
     def simulator(self):
         return bus.sim.info()
+
+    @pyqtSlot(str, str, result=str)
+    def benchRequest(self, path, payload):
+        try:
+            return json.dumps(bus.sim.dashboard(path, json.loads(payload)))
+        except Exception as error:
+            return json.dumps({'error': str(error)})
+
+    @pyqtSlot(result=str)
+    def exportBenchDbc(self):
+        from simulator import DBC
+        destination = QFileDialog.getSaveFileName(None, 'Save Generic ICE DBC',
+                                                  'generic_ice.dbc', 'DBC (*.dbc)')[0]
+        if destination:
+            try:
+                Path(destination).write_bytes(DBC.read_bytes())
+                return 'DBC saved'
+            except OSError as error:
+                return str(error)
+        return ''
 
     @pyqtSlot(str, int, bool, str, result=str)
     def startSimulator(self, channel, network, dynamic, inputs):
@@ -240,9 +260,16 @@ class Bridge(QObject):
                     links='   '.join(f'{ch}  {cfg[0]} • {bus.states.get(ch,"")}' for ch,cfg in zip('AB',bus.config)),recent=[[datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S.%f')[:-3],k,'Extended' if len(k.split(":")[-1])==8 else 'Standard',d.hex(' ').upper()] for t,k,d in recent],ids=sorted(frames),data={k:v.hex(' ').upper() for k,v in frames.items()},
                     points=points,total=total,rec=rec,status=bus.error or (bus.states.get("A","") if bus.name=="Replay" else self.note),decoded=decoded)
 
+try:
+    from PyQt6.QtWebEngineQuick import QtWebEngineQuick
+    QtWebEngineQuick.initialize()
+    web_available = True
+except ImportError:
+    web_available = False
+
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.6')
+app.setApplicationVersion('0.6.7')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -252,6 +279,7 @@ ui.rootContext().setContextProperty('dbc',projects.editor)
 ui.rootContext().setContextProperty('projects',projects)
 ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
+ui.rootContext().setContextProperty('webAvailable',web_available)
 ui.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name('Main.qml'))))
 if not ui.rootObjects():
     sys.exit(1)
@@ -301,6 +329,9 @@ if '--smoke-test' in sys.argv:
             session = model.create_session(1, False)
             model.destroy_session(session)
             assert not bridge.simulator()['active']
+            if web_available:
+                assert (DBC.parent / 'data/index.html').is_file()
+                assert len(json.loads(bridge.benchRequest('simulation/schema', '{}'))['modules']) == 10
             assert not bridge.scanError,bridge.scanError
             # Exercise the real connection form validator without opening a vehicle bus.
             check=Bridge()

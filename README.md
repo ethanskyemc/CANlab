@@ -2,7 +2,7 @@
 
 CAN recording, signal analysis, and isolated instrument cluster playback for Apple Silicon and Raspberry Pi.
 
-[Mac app 0.6.6](https://github.com/ethanskyemc/CANlab/releases/tag/v0.6.6) · [CayenneBench 0.5.5](https://github.com/ethanskyemc/CANlab/releases/tag/cayenne-v0.5.5) · [All downloads](https://github.com/ethanskyemc/CANlab/releases)
+[Mac app 0.6.7](https://github.com/ethanskyemc/CANlab/releases/tag/v0.6.7) · [CayenneBench 0.5.5](https://github.com/ethanskyemc/CANlab/releases/tag/cayenne-v0.5.5) · [All downloads](https://github.com/ethanskyemc/CANlab/releases)
 
 ![CANlab bus overview with sample data](design/CANlab-Overview.png)
 
@@ -23,13 +23,16 @@ across pages. Disconnecting or changing connections ends the run.
 
 The counter tracks submissions to the adapter. Confirm reception on a second
 node. Frame monitor decodes the selected channel with the bundled DBC during
-the run. The desktop integration sends periodic frames and omits diagnostic
-responses and firmware-specific hardware controls. Source runs require a C++17
-compiler. The Mac build bundles the model.
+the run. The full dashboard includes the instrument cluster, vehicle overrides, virtual
+ECUs, fault injection, OBD-II and ISO-TP responses on the powertrain network.
+The desktop bench maps one network to one interface at a time. Adapter error
+counters depend on the connected hardware. Source runs require a C++17 compiler
+and PyQt6-WebEngine for the full dashboard. The Mac build bundles both the model
+and the renderer.
 
 ## Getting started
 
-[Simulator](RELEASE-0.6.6.md) · [DBC editor page](RELEASE-0.6.5.md) · [Vehicle, coach and recordings](RELEASE-0.6.4.md) · [Log details](RELEASE-0.6.3.md) · [VIN profiles](RELEASE-0.6.2.md) · [Desktop DBC editor](RELEASE-0.6.1.md) · [0.6.0 features and demo walkthrough](RELEASE-0.6.0.md)
+[VehicleLab dashboard](RELEASE-0.6.7.md) · [Simulator](RELEASE-0.6.6.md) · [DBC editor page](RELEASE-0.6.5.md) · [Vehicle, coach and recordings](RELEASE-0.6.4.md) · [Log details](RELEASE-0.6.3.md) · [VIN profiles](RELEASE-0.6.2.md) · [Desktop DBC editor](RELEASE-0.6.1.md) · [0.6.0 features and demo walkthrough](RELEASE-0.6.0.md)
 
 - **Mac** — Unzip the arm64 application. The local build is ad-hoc signed. See [Mac setup](MAC.txt) for Kvaser and USB profiles.
 - **Raspberry Pi** — Run `bash install.sh` from the checkout. See [connections and replay](QUICKSTART.txt).

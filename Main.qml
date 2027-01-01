@@ -204,7 +204,16 @@ ApplicationWindow {
  }
  DbcPage{id:database;visible:desk.page===9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
  Workbench{id:work;visible:desk.page===8||desk.page===10;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}
- SimulatorPage{visible:desk.page===11;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
+ Loader {
+  id: bench
+  visible: desk.page === 11
+  x: desk.side
+  y: 60
+  width: viewport.width - x
+  height: viewport.height - y
+  onVisibleChanged: if (visible && source.toString() === "")
+   setSource(webAvailable ? "VehicleBench.qml" : "SimulatorPage.qml", {host: win})
+ }
  Capture { id:studio;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;visible:false;host:win }
 }
 }

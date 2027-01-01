@@ -29,10 +29,10 @@ class Engine:
         self.file = None
         self.error = ''
         self.thread = None
+        self.sim = Simulator(self)
         self.reset()
 
     def reset(self):
-        self.sim = Simulator(self)
         self.recent=collections.deque(maxlen=5)
         self.workers=[]
         self.pause=threading.Event()
@@ -50,11 +50,15 @@ class Engine:
         self.hist = collections.defaultdict(lambda:collections.deque(maxlen=180))
         self.stop = threading.Event()
 
-    def close(self):
+    def close(self, keep_bench=False):
         self.sim.stop()
         self.stop.set()
         for worker in self.workers:
             worker.join()
+        if keep_bench:
+            self.sim.reset_connection()
+        else:
+            self.sim.close()
         with self.lock:
             if self.file:
                 self.file.close()
@@ -64,7 +68,7 @@ class Engine:
         self.configure([('Demo' if name=='Demo' else 'SocketCAN',name,'')])
 
     def configure(self,configs,target=None):
-        self.close()
+        self.close(keep_bench=True)
         self.reset()
         self.config=configs
         self.target=target
@@ -79,6 +83,7 @@ class Engine:
     def receive(self,ch,cfg):
         def emit(channel,key,data,payload):
             self.states[channel]='Connected'
+            self.sim.receive(channel,key,data,payload)
             self.add(channel+':'+key,data,payload)
         try:
             if cfg[0]=='Replay':

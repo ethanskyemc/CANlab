@@ -1,4 +1,4 @@
-CANlab 0.6.6 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
+CANlab 0.6.7 | Raspberry Pi OS desktop (64-bit, Bookworm or newer)
 Read QUICKSTART.txt first for 0.5.0 connections, settings and limitations.
 Run bash install.sh from this folder. Keep folder in place for launcher.
 Start in Demo. Record, tap bytes, stop. Logs use host receive time.

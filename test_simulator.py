@@ -30,17 +30,41 @@ class SimulatorTests(unittest.TestCase):
             time.sleep(.01)
         self.assertFalse(engine.sim.info()['active'])
         self.assertEqual(engine.total, 0)
-        engine.sim.start('A', 1, False, values)
+        bench = engine.sim.dashboard
+        schema = bench('simulation/schema', {})
+        self.assertEqual(len(schema['modules']), 10)
+        self.assertGreater(len(schema['fields']), 100)
+        bench('config', {'endpoint': 'A', 'channels': [
+            {'enabled': True, 'bitrate': 500000}, {'enabled': False, 'bitrate': 125000}]})
+        bench('state', {'rpm': 2400, 'ignition': 2, 'driver_door': True})
+        self.assertEqual(bench('update', {})['state']['rpm'], 2400)
+        bench('simulation', {'module': 'ABS', 'enabled': False})
+        bench('diagnostics', {'action': 'add', 'ecu': 'ECM', 'code': 'P0300', 'flags': 1})
+        self.assertEqual(bench('diagnostics', {})['ecus'][0]['dtcs'][0]['code'], 'P0300')
+        with self.assertRaises(ValueError):
+            bench('can.start', {})
+        peer.sendall(b't7E0802010C0000000000\r')
+        time.sleep(.05)
+        self.assertEqual(engine.sim.count, 0)
+        bench('can.start', {'confirmed': True})
+        peer.sendall(b't7E0802010C0000000000\r')
         buffer = b''
         frames = []
-        while len(frames) < 2:
+        reply = None
+        while len(frames) < 2 or reply is None:
             buffer += peer.recv(4096)
             while b'\r' in buffer:
                 line, buffer = buffer.split(b'\r', 1)
                 key, data, _ = slcan(line.decode())
                 if key == '100':
                     frames.append(data)
-                self.assertLess(int(key, 16), 0x200)
+                if key == '7E8':
+                    reply = data
+                else:
+                    self.assertLess(int(key, 16), 0x200)
+                self.assertNotEqual(key, '110')
+        self.assertEqual(reply[:5], bytes.fromhex('04 41 0C 25 80'))
+        self.assertTrue(bench('diagnostics/log', {}))
         engine.sim.stop()
         self.assertEqual(db.decode_message(256, frames[0])['rpm'], 2400)
         self.assertEqual(frames[0][7], (1 + sum(frames[0][:7])) % 256)
