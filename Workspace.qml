@@ -16,11 +16,11 @@ Rectangle {
  color:"#18191f"
  function go(n){
   if(studio.running)return
-  if(n===9){projects.openEditor("");return}
-  if(page===n&&n>0)return
+    if(page===n&&n>0)return
   page=n;studio.visible=n>=4&&n<=7
   if(studio.visible){host.frozen=false;host.refreshView();studio.openTab(n-4)}
   host.hunting=n===3
+  if(n===9)host.openDatabase()
  }
  function resetRates(){rates=[];rate=0}
  Timer{interval:1000;running:true;repeat:true;onTriggered:{

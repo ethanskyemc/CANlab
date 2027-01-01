@@ -1,6 +1,11 @@
-# CANlab 0.6.1 | Desktop editor round-trip and byte order tests
+# CANlab 0.6.5 | DBC editing, byte order and editor page controller tests
+import json
+import tempfile
 import unittest
-from dbc_window import bits,load,properties,Signal
+from pathlib import Path
+from types import SimpleNamespace
+from dbc_window import Editor,bits,load,properties,Signal
+from projects import Projects
 
 
 class EditorTests(unittest.TestCase):
@@ -35,3 +40,33 @@ class EditorTests(unittest.TestCase):
     def test_extended_id(self):
         db=load(properties(load(self.text),'message',-1,-1,dict(self.message,Name='Ext',Type='CAN Extended')))
         self.assertEqual([m.is_extended_frame for m in db.messages],[False,True])
+
+    def test_page_controller(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lab=SimpleNamespace(root=Path(folder),stream=None,busy=False,fields={},output=[])
+            projects=Projects(Path(folder),lab,SimpleNamespace(reload=lambda:None))
+            editor=projects.editor=Editor(projects)
+            def run(action,data=None):
+                result=editor.execute(action,json.dumps(data))
+                self.assertNotIn('error',result,result)
+                return result
+            run('open')
+            run('commit',dict(kind='message',mi=-1,si=-1,values=self.message))
+            run('commit',dict(kind='signal',mi=0,si=-1,values=self.signal))
+            view=run('view',dict(kind='messages',mi=-1,si=-1,hex=True))
+            self.assertTrue(view['dirty'])
+            self.assertEqual(view['table']['rows'][0]['cells'][:2],['Status','0x310'])
+            shown=run('form',dict(kind='message',mi=0,si=-1))
+            self.assertEqual(len(shown['layout']),64)
+            self.assertEqual([s['name'] for s in shown['signals']],['Mode'])
+            self.assertIn('error',projects.execute('switch','"Other"'))
+            run('save')
+            self.assertFalse(editor.dirty)
+            self.assertIn('Status',(Path(folder)/'active.dbc').read_text())
+            run('remove',dict(kind='signal',mi=0,si=0))
+            run('history',False)
+            self.assertEqual(len(editor.db.messages[0].signals),1)
+            run('history',True)
+            run('discard')
+            self.assertEqual(len(editor.db.messages[0].signals),1)
+            self.assertEqual(run('candidate','310   B1    +90.0%    +0 ms    n=40')['mi'],0)

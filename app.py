@@ -1,10 +1,11 @@
-# CANlab 0.6.4 - Workspace page redesigns
+# CANlab 0.6.5 - DBC editor in the main window
 from lab import Lab
 from projects import Projects
+from dbc_window import Editor
 import threading, os, sys, datetime, json, time
 from pathlib import Path
 import cantools
-from PyQt6.QtCore import QObject, pyqtSlot, QUrl
+from PyQt6.QtCore import QObject, QEvent, pyqtSlot, QUrl
 from PyQt6.QtWidgets import QApplication, QFileDialog
 from PyQt6.QtQml import QQmlApplicationEngine
 from hunt import Hunt
@@ -212,17 +213,29 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.4')
+app.setApplicationVersion('0.6.5')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
 projects=Projects(root,lab,bridge)
+projects.editor=Editor(projects)
+ui.rootContext().setContextProperty('dbc',projects.editor)
 ui.rootContext().setContextProperty('projects',projects)
 ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
 ui.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name('Main.qml'))))
 if not ui.rootObjects():
     sys.exit(1)
+class QuitGuard(QObject):
+    # Cmd+Q and the Dock quit without closing the window first, which would drop a DBC draft.
+    def eventFilter(self,obj,event):
+        if event.type()==QEvent.Type.Quit and projects.editor.dirty:
+            ui.rootObjects()[0].close()
+            event.ignore()
+            return True
+        return False
+guard=QuitGuard()
+app.installEventFilter(guard)
 if '--smoke-test' in sys.argv:
     from PyQt6.QtCore import QTimer
     def check_launch():
@@ -237,9 +250,14 @@ if '--smoke-test' in sys.argv:
             dialog.apply.click()
             assert dialog.attrs['VIN']['value']=='1HGCM82633A004352'
             window=ui.rootObjects()[0]
-            projects.openEditor('')
-            assert projects.editor.isVisible()
-            projects.editor.close()
+            window.draft('310   B1    +90.0%    +0 ms    n=40')
+            assert projects.editor.project=='Default'
+            assert not projects.editor.unsaved()
+            projects.editor.text+=' '
+            quit_request=QEvent(QEvent.Type.Quit)
+            QApplication.sendEvent(app,quit_request)
+            assert not quit_request.isAccepted() and window.isVisible()
+            projects.editor.text=projects.editor.saved
             assert 'error' not in projects.execute('example','null')
             assert projects.execute('track','"Speed-demo.csv"')['points']
             window.manager()

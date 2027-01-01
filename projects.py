@@ -22,21 +22,7 @@ class Projects(QObject):
         self.busy=False
         self.original=None
         self.points=[]
-
-    @pyqtSlot(str)
-    def openEditor(self,hit):
-        from dbc_window import DatabaseWindow
-        from PyQt6.QtWidgets import QMessageBox
-        try:
-            if not getattr(self,'editor',None) or not self.editor.isVisible():
-                self.editor=DatabaseWindow(self)
-            self.editor.show()
-            self.editor.raise_()
-            self.editor.activateWindow()
-            if hit:
-                self.editor.candidate(hit)
-        except Exception as error:
-            QMessageBox.warning(None,'DBC editor',str(error))
+        self.editor=None
 
     @pyqtSlot(result='QVariantMap')
     def state(self):
@@ -49,6 +35,8 @@ class Projects(QObject):
     def activate(self,name):
         if self.lab.stream or self.lab.busy or self.busy:
             raise ValueError('Finish recording and analysis first')
+        if self.editor and self.editor.dirty:
+            raise ValueError('Save or discard the DBC editor draft first')
         if not re.fullmatch(r'[\w][\w .-]{0,59}',name):
             raise ValueError('Enter a project name starting with a letter or number')
         path=self.base if name=='Default' else self.folder/name

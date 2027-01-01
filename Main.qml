@@ -29,7 +29,14 @@ ApplicationWindow {
  property var choices:["Byte","LE16","BE16","Bit 0","Bit 1","Bit 2","Bit 3","Bit 4","Bit 5","Bit 6","Bit 7"]
  property var filters:["","",""]
  property int channel:channelBox.currentIndex
- function draft(hit){projects.openEditor(hit)}
+ function draft(hit){desk.go(9);database.candidate(hit)}
+ function openDatabase(){database.open()}
+ // Keep the window open until an unsaved DBC draft is saved or discarded.
+ onClosing:close=>{
+  if(!dbc.unsaved())return
+  close.accepted=false
+  studio.stopRun();desk.go(9);database.confirmQuit()
+ }
  property string projectName:work.inventory.current||"Default"
  function manager(){if(!snap.rec)connections.open()}
  function connected(kind){
@@ -191,7 +198,8 @@ ApplicationWindow {
   }
   Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
  }
- Workbench{id:work;visible:desk.page>=8;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}
+ DbcPage{id:database;visible:desk.page===9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
+ Workbench{id:work;visible:desk.page>=8&&desk.page!==9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}
  Capture { id:studio;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;visible:false;host:win }
 }
 }

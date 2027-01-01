@@ -1,4 +1,4 @@
-CANlab 0.6.4 | Two-channel capture and offline replay
+CANlab 0.6.5 | Two-channel capture and offline replay
 
 On Raspberry Pi OS Desktop run bash install.sh from this extracted folder.
 This adds python3-serial. On macOS use a Python environment with PyQt6,
