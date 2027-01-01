@@ -6,7 +6,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QColorDialog
 
 DEFAULTS = dict(accent='#c39afa', demo=True, sidebar=True, graph=True, inspector=41,
-                tree=252, compact=False, order=list(range(1, 12)), vehicles={})
+                tree=252, compact=False, order=[1, 2, 3, 4, 5, 6, 13, 7, 8, 9, 10, 11], vehicles={})
 
 
 class Preferences(QObject):
@@ -26,8 +26,14 @@ class Preferences(QObject):
             pass
         if not QColor(self.data['accent']).isValid():
             self.data['accent'] = DEFAULTS['accent']
-        if sorted(str(i) for i in self.data['order']) != sorted(str(i) for i in DEFAULTS['order']):
-            self.data['order'] = DEFAULTS['order']
+        # Keep a saved order and slot in pages added since it was saved.
+        order = [i for n, i in enumerate(self.data['order'])
+                 if i in DEFAULTS['order'] and i not in self.data['order'][:n]]
+        for position, page in enumerate(DEFAULTS['order']):
+            if page not in order:
+                before = DEFAULTS['order'][position - 1] if position else None
+                order.insert(order.index(before) + 1 if before in order else len(order), page)
+        self.data['order'] = order
         self.data['inspector'] = min(60, max(35, self.data['inspector']))
         self.data['tree'] = min(350, max(180, self.data['tree']))
 
@@ -60,7 +66,7 @@ class Preferences(QObject):
                 if not QColor(value).isValid():
                     raise ValueError('Enter a valid color')
                 value = QColor(value).name()
-            if key == 'order' and sorted(value) != DEFAULTS[key]:
+            if key == 'order' and sorted(value) != sorted(DEFAULTS[key]):
                 raise ValueError('Invalid page order')
             if key == 'inspector' and not 35 <= value <= 60 or key == 'tree' and not 180 <= value <= 350:
                 raise ValueError('Width out of range')

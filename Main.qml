@@ -74,12 +74,37 @@ ApplicationWindow {
   studio.stopRun();desk.go(9);database.confirmQuit()
  }
  property string projectName:work.inventory.current||"Default"
+ onProjectNameChanged:tools.reset()
+ // Bits picked by dragging across the inspector. Motorola counts in reading order, Intel from bit 0.
+ property var dragFrom:null
+ property var dragTo:null
+ property bool intel:false
+ property var selection:{
+  if(!dragFrom||!dragTo||(dragFrom.byte===dragTo.byte&&dragFrom.bit===dragTo.bit))return null
+  let little=intel||dragFrom.byte===dragTo.byte
+  let key=t=>little?t.byte*8+t.bit:t.byte*8+7-t.bit
+  let lo=Math.min(key(dragFrom),key(dragTo)),hi=Math.max(key(dragFrom),key(dragTo))
+  return {little:little,lo:lo,hi:hi,start:little?lo:Math.floor(lo/8)*8+7-lo%8,length:hi-lo+1}
+ }
+ function picked_(b,n_){
+  if(!selection)return false
+  let n=selection.little?b*8+n_:b*8+7-n_
+  return n>=selection.lo&&n<=selection.hi
+ }
+ function clearSelection(){dragFrom=null;dragTo=null}
+ function createSignal(){
+  let field={ident:selected,start:selection.start,length:selection.length,big:!selection.little,signed:false}
+  let bytes=(snap.data[selected]||"").split(" ").length
+  clearSelection()
+  toolkit.track(JSON.stringify(Object.assign({status:"Unknown"},field)))
+  draft(Object.assign({dlc:bytes},field))
+ }
  function manager(){if(!snap.rec&&!simulation.active)connections.open()}
  function connected(kind){
   frozen=false;active=kind;selected="";col=0;note="";plotMode="Byte"
   channelBox.currentIndex=0;desk.resetRates();refreshView()
  }
- onSelectedChanged:if(plotMode.startsWith("DBC "))plotMode="Byte"
+ onSelectedChanged:{clearSelection();if(plotMode.startsWith("DBC "))plotMode="Byte"}
  function refreshView() {
   snap=api.poll(selected,col,plotMode)
   if (keys.join()!==snap.ids.join()) keys=snap.ids
@@ -261,7 +286,7 @@ ApplicationWindow {
      Btn{text:"›";width:44;enabled:snap.cells.length>(page+1)*64;onClicked:{col=(page+1)*8;win.refreshView()}}
     }
     Row{x:48;y:55;Repeater{model:8;LabelSmall{required property int index;text:7-index;width:(panel.width-56)/8;horizontalAlignment:Text.AlignHCenter}}}
-    Grid{x:8;y:76;columns:9
+    Grid{id:bitGrid;x:8;y:76;columns:9
      Repeater{model:72
       delegate:Rectangle{
        id:tile;required property int index
@@ -271,15 +296,38 @@ ApplicationWindow {
        width:pos===8?40:(panel.width-56)/8;height:(panel.height-128)/8;color:"transparent"
        Rectangle{anchors.fill:parent;anchors.margins:2;radius:5
         color:!tile.info.length?"transparent":tile.info[0]?Qt.darker(theme.highlight,2.25):"#30313c"
-        border.width:tile.info[3]?3:1;border.color:tile.info[3]?"#ffdc79":tile.b===col&&tile.pos===bit?"white":"transparent"
+        property bool picked:tile.pos<8&&win.picked_(tile.b,tile.pos)
+        border.width:picked||tile.info[3]?3:1;border.color:picked?"white":tile.info[3]?"#ffdc79":tile.b===col&&tile.pos===bit?"white":"transparent"
         Rectangle{anchors.fill:parent;anchors.margins:3;radius:3;color:["transparent","#16735e","#a33759","#235dae"][tile.info[2]||0];opacity:tile.info[4]||0}
         Txt{anchors.centerIn:parent;font.pixelSize:15;text:tile.pos===8?"B"+tile.b:tile.info.length?tile.info[0]:"";color:tile.pos===8?purple:"white"}
-        TapHandler{enabled:tile.info.length>0;onTapped:win.inspectByte(selected,tile.b,tile.pos)}
        }
       }
      }
     }
-    Row{x:12;y:parent.height-43;spacing:14
+    MouseArea{
+     x:bitGrid.x;y:bitGrid.y;width:bitGrid.width;height:bitGrid.height
+     preventStealing:true
+     // The first column is the byte label, the other eight are bits 7 down to 0.
+     function tileAt(mouse){
+      let w=(panel.width-56)/8,h=(panel.height-128)/8
+      let column=Math.floor((mouse.x-40)/w),row=Math.max(0,Math.min(7,Math.floor(mouse.y/h)))
+      let byte_=page*8+row,bit_=7-Math.max(0,Math.min(7,column))
+      return {byte:byte_,bit:bit_,valid:!!snap.cells[byte_*8+7-bit_],label:mouse.x<40}
+     }
+     onPressed:mouse=>{let t=tileAt(mouse);win.clearSelection();if(t.valid&&!t.label){win.dragFrom=t;win.dragTo=t}}
+     onPositionChanged:mouse=>{let t=tileAt(mouse);if(win.dragFrom&&t.valid)win.dragTo=t}
+     onReleased:{
+      let t=win.dragFrom
+      if(t&&!win.selection){win.clearSelection();win.inspectByte(selected,t.byte,t.bit)}
+     }
+    }
+    Row{visible:!!win.selection;x:12;y:parent.height-48;spacing:8
+     LabelSmall{height:40;text:win.selection?win.selection.length+" bits":""}
+     Btn{height:40;text:"Create signal";accent:true;onClicked:win.createSignal()}
+     Btn{height:40;text:win.intel?"Intel":"Motorola";visible:!!win.dragFrom&&!!win.dragTo&&win.dragFrom.byte!==win.dragTo.byte;onClicked:win.intel=!win.intel}
+     Btn{height:40;width:44;text:"✕";onClicked:win.clearSelection()}
+    }
+    Row{visible:!win.selection;x:12;y:parent.height-43;spacing:14
      LabelSmall{text:"↑ Rise";color:"#56e4b8"}LabelSmall{text:"↓ Fall";color:"#ff859f"}LabelSmall{text:"Rapid";color:"#78b4ff"}LabelSmall{text:"≠ Baseline";color:"#ffdc79"}LabelSmall{text:"High";color:purple}
     }
    }
@@ -296,8 +344,9 @@ ApplicationWindow {
     else for(let i=0;i<snap.points.length;i++)g.lineTo(width*i/Math.max(1,snap.points.length-1),height-4-(snap.points[i]-lo)*(height-8)/(hi-lo))
     g.stroke()}
   }
-  Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
+  Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count, or drag across bits to create a signal. Set baseline resets counts."}
  }
+ Toolkit{id:tools;visible:desk.page===13;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
  SettingsPage{visible:desk.page===12;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win;navigation:desk.nav}
  DbcPage{id:database;visible:desk.page===9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
  Workbench{id:work;visible:desk.page===8||desk.page===10;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}

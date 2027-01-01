@@ -107,7 +107,7 @@ Item {
                     Row {
                         width: parent.width
                         Header { width: parent.width - 100; text: "Page order" }
-                        UiChip { text: "Reset"; onClicked: page.save("order", [1,2,3,4,5,6,7,8,9,10,11]) }
+                        UiChip { text: "Reset"; onClicked: page.save("order", [1,2,3,4,5,6,13,7,8,9,10,11]) }
                     }
                     ListView {
                         width: parent.width
@@ -122,7 +122,7 @@ Item {
                             width: ListView.view.width; height: 39; spacing: 6
                             UiText { width: parent.width - 98; height: 32; text: page.navigation[row.modelData - 1][0] }
                             UiChip { text: "↑"; enabled: row.index > 0; onClicked: page.move(row.index, -1) }
-                            UiChip { text: "↓"; enabled: row.index < 10; onClicked: page.move(row.index, 1) }
+                            UiChip { text: "↓"; enabled: row.index < page.options.order.length - 1; onClicked: page.move(row.index, 1) }
                         }
                     }
                 }

@@ -133,13 +133,14 @@ Rectangle {
  }
  // A ranked signal from Recordings or GNSS review becomes a draft signal.
  function candidate(hit){
-  if(!open(hit.startsWith("B:")?"B":"A"))return
+  if(!open((typeof hit==="string"?hit:hit.ident).startsWith("B:")?"B":"A"))return
   let found=call("candidate",hit)
   if(found.error)return
   if(found.mi>=0){edit("signal",found.mi,-1,false,found.preset);return}
   pending=found.preset
   edit("message",-1,-1,false,undefined,{"ID":"0x"+found.ident,"Name":"Frame_"+found.ident,
-   "Type":found.ident.length===8?"CAN Extended":"CAN Standard"})
+   "Type":found.ident.length===8?"CAN Extended":"CAN Standard",
+   "DLC":String(found.preset.dlc||8)})
  }
  function saved(){
   let result=run("save")

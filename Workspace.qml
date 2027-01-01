@@ -47,6 +47,7 @@ Rectangle {
   Sub{x:190;anchors.verticalCenter:parent.verticalCenter;text:page===0?"Workspace    /    Start screen":"Workspace    /    "+nav[page-1][0]}
   Row{anchors.right:parent.right;anchors.rightMargin:22;anchors.verticalCenter:parent.verticalCenter;spacing:12
    L{height:40;color:feed.rec?"#ff92ac":"#86ddbb";text:(feed.rec?"●   REC   ":"●   ")+host.active}
+   Action{visible:feed.rec;text:"Mark";onClicked:host.note=lab.flag()}
    Action{text:"Settings";onClicked:go(12)}
    Action{visible:!theme.options.sidebar&&page>0;text:"Pages";onClicked:pages.open()}
    Action{visible:host.simulation.active;text:"■  Stop TX · "+host.simulation.channel;primary:true;onClicked:host.stopTx()}
@@ -55,7 +56,7 @@ Rectangle {
    }}
   }
  }
- property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"],["Projects","folder"],["DBC editor","file"],["GNSS","bars"],["Simulator","car"],["Settings","grid"]]
+ property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"],["Projects","folder"],["DBC editor","file"],["GNSS","bars"],["Simulator","car"],["Settings","grid"],["Toolkit","target"]]
  Popup {
   id:pages
   x:w.width-width-18;y:60

@@ -105,6 +105,13 @@ class Lab(QObject):
                     continue
         return out
 
+    @pyqtSlot(result=str)
+    def flag(self):
+        if not self.stream:
+            return 'Start recording first'
+        write_event(self.stream,'mark')
+        return 'Marked'
+
     def record(self):
         b=self.bus
         try:

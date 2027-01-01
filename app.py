@@ -1,8 +1,9 @@
-# CANlab 0.6.8 - Settings and paired imports
+# CANlab 0.7.0 - Reverse engineering toolkit
 from lab import Lab
 from preferences import Preferences
 from projects import Projects
 from dbc_window import Editor
+from toolkit import Toolkit
 import threading, os, sys, datetime, json, time
 from pathlib import Path
 import cantools
@@ -308,12 +309,14 @@ app = QApplication(sys.argv)
 preferences = Preferences(root)
 preferences.setParent(app)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.8')
+app.setApplicationVersion('0.7.0')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
 projects=Projects(root,lab,bridge)
 projects.editor=Editor(projects)
+toolkit=Toolkit(lab,bus)
+ui.rootContext().setContextProperty('toolkit',toolkit)
 ui.rootContext().setContextProperty('dbc',projects.editor)
 ui.rootContext().setContextProperty('projects',projects)
 ui.rootContext().setContextProperty('lab',lab)

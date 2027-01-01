@@ -519,7 +519,10 @@ class Editor(QObject):
             self.apply(db.as_dbc_string())
             return dict(status='Duplicated as ' + name)
         if action=='candidate':
-            fields=candidate_fields(d)
+            if isinstance(d,dict):
+                fields=dict(d,ident=d['ident'].split(':')[-1])
+            else:
+                fields=candidate_fields(d)
             mi=next((i for i,m in enumerate(self.db.messages) if ident_hex(m)==fields['ident']),-1)
             return dict(mi=mi,preset=fields,ident=fields['ident'])
         raise ValueError('Unknown operation')
