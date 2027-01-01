@@ -13,7 +13,7 @@ Item {
  property var corners:["FL","FR","RL","RR"]
  property bool cornerView:!query&&!onlyFilled&&!!sections[section]&&sections[section][1].indexOf("Door FL")>=0
  property int filled:count(cap.cfg.order||[])
- property color violet:"#c49aff"
+ property color violet:theme.highlight
  property color muted:"#aaa9ba"
 
  // Both oil readings would otherwise be labelled just "Oil".
@@ -104,8 +104,8 @@ Item {
 
  Row{id:toolbar;width:parent.width;spacing:8
   Selector{width:230;height:38;model:["Load profile"].concat(Object.keys(page.cap.cfg.profiles))
-   onActivated:{if(currentIndex)page.load(page.cap.cfg.profiles[currentText]);currentIndex=0}}
-  B{text:"Save profile";onClicked:{page.cap.message=lab.profile(JSON.stringify(page.cap.attributes));page.cap.cfg=lab.setup()}}
+   onActivated:{if(currentIndex)page.cap.host.selectVehicle(currentText);currentIndex=0}}
+  B{text:"Save profile";onClicked:{page.cap.saveProfile()}}
   B{text:"Read from bus";onClicked:{
    let m=lab.measured();page.load(Object.assign({},page.cap.attributes,m))
    page.cap.message=Object.keys(m).length+" recent readings"}}
@@ -129,8 +129,8 @@ Item {
     property var data_:all?["Filled in",[]]:page.sections[index]
     property bool chosen:!page.query&&(all?page.onlyFilled:!page.onlyFilled&&page.section===index)
     width:rail.width;height:40;radius:7;activeFocusOnTab:true
-    color:chosen?"#362c49":touch.containsMouse?"#282933":"transparent"
-    border.color:activeFocus?"#c39afa":"transparent"
+    color:chosen?Qt.darker(theme.highlight,3.45):touch.containsMouse?"#282933":"transparent"
+    border.color:activeFocus?theme.highlight:"transparent"
     function pick(){page.show(all?page.section:index,all)}
     Keys.onSpacePressed:pick()
     Keys.onReturnPressed:pick()

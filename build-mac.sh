@@ -1,5 +1,5 @@
 #!/bin/bash
-# CANlab 0.6.7 | Build the standalone Apple Silicon application
+# CANlab 0.6.8 | Build the standalone Apple Silicon application
 set -eu
 cd "$(dirname "$0")"
 export PYINSTALLER_CONFIG_DIR="$PWD/build/cache"
@@ -14,7 +14,7 @@ sh vehiclelab/build.sh "$PWD/build/vehiclelab.dylib"
   --exclude-module IPython --exclude-module pytest --exclude-module tkinter app.py
 info=dist/CANlab.app/Contents/Info.plist
 for key in CFBundleShortVersionString CFBundleVersion; do
- /usr/libexec/PlistBuddy -c "Set :$key 0.6.7" "$info" || /usr/libexec/PlistBuddy -c "Add :$key string 0.6.7" "$info"
+ /usr/libexec/PlistBuddy -c "Set :$key 0.6.8" "$info" || /usr/libexec/PlistBuddy -c "Add :$key string 0.6.8" "$info"
 done
 /usr/libexec/PlistBuddy -c 'Add :NSLocalNetworkUsageDescription string Connect to WiCAN Pro adapters on your local network.' "$info"
 codesign --force --sign - dist/CANlab.app

@@ -2,7 +2,7 @@
 import QtQuick
 Canvas {
  property string kind:"pulse"
- property color ink:"#c5a0ff"
+ property color ink:theme.highlight
  width:22;height:width
  onInkChanged:requestPaint()
  onKindChanged:requestPaint()

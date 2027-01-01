@@ -2,9 +2,30 @@
 
 CAN recording, signal analysis, and isolated instrument cluster playback for Apple Silicon and Raspberry Pi.
 
-[Mac app 0.6.7](https://github.com/ethanskyemc/CANlab/releases/tag/v0.6.7) · [CayenneBench 0.5.5](https://github.com/ethanskyemc/CANlab/releases/tag/cayenne-v0.5.5) · [All downloads](https://github.com/ethanskyemc/CANlab/releases)
+[Mac app 0.6.8](https://github.com/ethanskyemc/CANlab/releases/tag/v0.6.8) · [CayenneBench 0.5.5](https://github.com/ethanskyemc/CANlab/releases/tag/cayenne-v0.5.5) · [All downloads](https://github.com/ethanskyemc/CANlab/releases)
 
 ![CANlab bus overview with sample data](design/CANlab-Overview.png)
+
+## Workspace
+
+Settings controls the accent color, startup Demo, sidebar, page order, frame
+density, graph visibility and panel widths. Freeze preserves the displayed
+frames and history while the receiver runs. Select a byte or bit to plot it.
+Use the filter beside the ID search to match values in that byte or bit.
+
+Choose a saved vehicle on the start screen or Vehicle page. In Connections,
+save a named profile and select Link to vehicle. Choosing a vehicle preselects
+that profile for the next connection. Each project has separate A and B DBCs
+for each vehicle. Select Project defaults on Vehicle for the project-wide pair.
+The original active.dbc is the default channel A database. In DBC editor, Open
+loads a draft and Save activates it. Sample decodes the selected message from
+the latest or frozen frame using the draft.
+
+Projects and Recordings import timestamped candump LOG or TXT, BLF and CSV.
+CSV uses timestamp in seconds, hexadecimal ID and data, with optional channel.
+For HSCAN + SWCAN, choose one file per bus. A is HSCAN and B is SWCAN. Line them up by
+timestamps when both share a clock, or choose Starting together, and adjust the
+SWCAN offset in seconds. Logs that do not overlap in time are rejected. Replay shows both buses in Frame monitor.
 
 ## Simulator
 
@@ -32,7 +53,7 @@ and the renderer.
 
 ## Getting started
 
-[VehicleLab dashboard](RELEASE-0.6.7.md) · [Simulator](RELEASE-0.6.6.md) · [DBC editor page](RELEASE-0.6.5.md) · [Vehicle, coach and recordings](RELEASE-0.6.4.md) · [Log details](RELEASE-0.6.3.md) · [VIN profiles](RELEASE-0.6.2.md) · [Desktop DBC editor](RELEASE-0.6.1.md) · [0.6.0 features and demo walkthrough](RELEASE-0.6.0.md)
+[Settings and imports](RELEASE-0.6.8.md) · [VehicleLab dashboard](RELEASE-0.6.7.md) · [Simulator](RELEASE-0.6.6.md) · [DBC editor page](RELEASE-0.6.5.md) · [Vehicle, coach and recordings](RELEASE-0.6.4.md) · [Log details](RELEASE-0.6.3.md) · [VIN profiles](RELEASE-0.6.2.md) · [Desktop DBC editor](RELEASE-0.6.1.md) · [0.6.0 features and demo walkthrough](RELEASE-0.6.0.md)
 
 - **Mac** — Unzip the arm64 application. The local build is ad-hoc signed. See [Mac setup](MAC.txt) for Kvaser and USB profiles.
 - **Raspberry Pi** — Run `bash install.sh` from the checkout. See [connections and replay](QUICKSTART.txt).

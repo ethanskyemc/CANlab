@@ -77,12 +77,13 @@ class Lab(QObject):
         for key,d in frames.items():
             if time.monotonic()-recent.get(key,0)>3:
                 continue
+            decoder = self.bridge.decoder(key) if hasattr(self.bridge, 'decoder') else self.bridge.db
             key=key.split(":")[-1]
             if 0x7e8<=int(key,16)<=0x7ef and len(d)>=4 and d[1]==65 and d[2]==47:
                 out['Fuel %']=dict(value=round(100*d[3]/255,2),source='OBD '+key)
-            if self.bridge.db:
+            if decoder:
                 try:
-                    msg=self.bridge.db.get_message_by_frame_id(int(key,16) | (0x80000000 if len(key)==8 else 0))
+                    msg=decoder.get_message_by_frame_id(int(key,16) | (0x80000000 if len(key)==8 else 0))
                     if msg.is_extended_frame!=(len(key)==8):
                         continue
                     for name,x in msg.decode(d,decode_choices=False).items():

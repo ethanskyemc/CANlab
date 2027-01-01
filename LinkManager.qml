@@ -6,7 +6,7 @@ Popup {
  required property var host
  width:Math.min(parent.width-24,886);height:Math.min(parent.height-24,550)
  anchors.centerIn:parent;modal:true;focus:true;padding:24
- background:Rectangle{color:"#202129";radius:14;border.color:"#514363"}
+ background:Rectangle{color:"#202129";radius:14;border.color:Qt.darker(theme.highlight,2.25)}
  property var ports:[]
  property var nets:[]
  property var info:({mac:Qt.platform.os==="osx",channels:[],error:""})
@@ -30,7 +30,11 @@ Popup {
  onOpened:{
   output.currentIndex=0
   saved=api.presets();warning.text="";refresh()
-  if(saved["@last"])restore(saved["@last"])
+  let name=theme.options.vehicles[host.vehicleName]||""
+  profileName.text=name
+  if(name&&saved[name])restore(saved[name])
+  else if(!host.vehicleName&&saved["@last"])restore(saved["@last"])
+  else restore([["Demo","Demo",""]])
  }
  Timer{interval:2000;running:linkPopup.opened;repeat:true;onTriggered:linkPopup.refresh()}
  component LabelText:Text{color:"#eceafa";font.pixelSize:14;verticalAlignment:Text.AlignVCenter}
@@ -57,7 +61,7 @@ Popup {
   spacing:10
   function config(){return [kind,network?ip.text.trim():replay?filename.text:kind==="Demo"?"Demo":portList.currentText,replay?speed.currentText:network||usb||kv?port.text:""]}
   Row{spacing:10
-   LabelText{width:26;height:44;text:ch.second?"B":"A";font.bold:true;color:ch.second?"#72dfc2":"#c89dff"}
+   LabelText{width:26;height:44;text:ch.second?"B":"A";font.bold:true;color:ch.second?"#72dfc2":theme.highlight}
    Selector{id:typeBox;width:180;model:(ch.second?["Off"]:["Demo","Replay"]).concat([linkPopup.info.mac?"Kvaser Mac":"SocketCAN","WiCAN Pro","WiCAN GMLAN","USB SLCAN"])
     onActivated:ch.preferred=""
     onCurrentTextChanged:port.text=currentText==="Kvaser Mac"?"500000":currentText==="WiCAN GMLAN"?"35000":currentText==="USB SLCAN"?"115200":"3333"}
@@ -74,16 +78,28 @@ Popup {
   LabelText{width:linkPopup.availableWidth;wrapMode:Text.Wrap;color:"#b9b6cb";text:ch.kv?(linkPopup.info.error||"MacCAN  •  Classical CAN  •  Listen only until simulation starts  •  Bitrate in bit/s"):ch.network?(ch.kind==="WiCAN Pro"?"Raw CAN • Enable CAN bus → TCP SLCAN in WiCAN. Set bitrate and silent mode on the device.":"Experimental pin 1 • OBD chip TCP. Disable AutoPID first. Adapter settings change during monitoring."):ch.usb?"ESP32 • Start streaming SLCAN on the device first. Configure CAN bitrate in firmware.":ch.replay?"Local playback only. Both channels come from the file.":ch.kind==="SocketCAN"?"Linux • Select a preconfigured interface, including Kvaser or a single-wire adapter.":ch.kind==="Demo"?"Simulated traffic.":"Optional second input"}
  }
  Column{width:parent.width;spacing:16
-  LabelText{text:"Connections";font.pixelSize:25;font.bold:true}
-  LabelText{width:parent.width;text:host.snap.links||"";elide:Text.ElideRight;color:"#c6a1ff"}
+  Row{spacing:20
+   LabelText{text:"Connections";font.pixelSize:25;font.bold:true}
+   LabelText{height:32;color:theme.highlight;text:host.vehicleName||"No vehicle selected"}
+  }
+  LabelText{width:parent.width;text:host.snap.links||"";elide:Text.ElideRight;color:theme.highlight}
   Row{spacing:8
-   Selector{width:210;model:["Load profile"].concat(Object.keys(linkPopup.saved).filter(k=>k!=="@last"))
+   Selector{width:200;model:["Load profile"].concat(Object.keys(linkPopup.saved).filter(k=>k!=="@last"))
     onActivated:if(currentIndex){profileName.text=currentText;linkPopup.restore(linkPopup.saved[currentText])}}
-   Entry{id:profileName;width:220;placeholderText:"Connection profile name"}
+   Entry{id:profileName;width:200;placeholderText:"Connection profile name"}
    Button{height:42;text:"Save profile";enabled:!!profileName.text.trim()&&profileName.text.trim()!=="@last";onClicked:{
      warning.text=api.savePreset(profileName.text.trim(),linkPopup.config())||"Profile saved"
      linkPopup.saved=api.presets()
    }}
+   UiButton{
+    text:"Link to vehicle"
+    visible:!!host.vehicleName
+    enabled:!!linkPopup.saved[profileName.text.trim()]&&profileName.text.trim()!=="@last"
+    onClicked:{
+     let error=theme.assign(host.vehicleName,profileName.text.trim())
+     warning.text=error||"Linked to "+host.vehicleName
+    }
+   }
   }
   Channel{id:first}
   Channel{id:second;second:true;visible:!first.replay&&first.kind!=="Demo"}
@@ -95,7 +111,7 @@ Popup {
    }
    LabelText{visible:output.currentIndex===1;text:"Silverado HS-CAN → Cayenne petrol   •   Isolated bench CAN B only";color:"#ffcd81"}
   }
-  LabelText{id:warning;color:"#ff9ba8";height:28}
+  LabelText{id:warning;color:"#ff9ba8";height:28;width:parent.width;elide:Text.ElideRight}
   Row{spacing:12
    Button{height:44;text:first.replay?"Play log":"Connect";onClicked:{
     let config=[first.config()]

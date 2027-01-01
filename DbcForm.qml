@@ -18,12 +18,12 @@ Popup {
   names.push("Attributes","Comment")
   return names
  }
- property color violet:"#c49aff"
+ property color violet:theme.highlight
  property color muted:"#aaa9ba"
  modal:true;focus:true;anchors.centerIn:parent;padding:20;closePolicy:Popup.CloseOnEscape
  width:Math.min(parent.width-40,data_.kind==="message"?940:680)
  height:Math.min(parent.height-30,590)
- background:Rectangle{color:"#202129";radius:14;border.color:"#514363"}
+ background:Rectangle{color:"#202129";radius:14;border.color:Qt.darker(theme.highlight,2.25)}
  onClosed:editor.pending=null
 
  function show(kind,mi,si,layout,preset,overrides){
@@ -80,9 +80,10 @@ Popup {
       Repeater{model:form.data_.fields.filter(f=>f.tab==="Definition")
        delegate:Row{
         required property var modelData
+        visible:modelData.label!=="Mux values"||!["None","Selector"].includes(form.values["Multiplexing"])
         width:modelData.label==="Name"?fields.width:fields.cell
         T{width:140;height:34;color:form.muted;text:modelData.label}
-        UiField{visible:!modelData.options.length;width:parent.width-146;text:form.values[modelData.label]||"";Accessible.name:modelData.label
+        UiField{visible:!modelData.options.length;width:parent.width-146;placeholderText:modelData.label==="Mux values"?"0, 1, 2":"";text:form.values[modelData.label]||"";Accessible.name:modelData.label
          onTextEdited:form.values=Object.assign({},form.values,{[modelData.label]:text})
          onAccepted:form.accept()}
         Selector{visible:modelData.options.length>0;width:Math.min(220,parent.width-146);height:34;model:modelData.options;currentIndex:Math.max(0,modelData.options.indexOf(form.values[modelData.label]))
@@ -106,7 +107,7 @@ Popup {
    ListView{anchors.fill:parent;visible:form.tab==="Signals";clip:true;model:form.data_.signals;ScrollBar.vertical:ScrollBar{}
     delegate:Rectangle{
      required property var modelData
-     width:ListView.view.width;height:32;color:over.containsMouse?"#2b2938":"transparent"
+     width:ListView.view.width;height:32;color:over.containsMouse?Qt.darker(theme.highlight,3.45):"transparent"
      Row{Repeater{model:[modelData.name,"start "+modelData.start,modelData.length+" bit",modelData.order,modelData.unit]
        delegate:T{required property string modelData;required property int index;width:[220,100,90,110,90][index];height:32;leftPadding:6;text:modelData}}}
      MouseArea{id:over;anchors.fill:parent;hoverEnabled:true;onDoubleClicked:form.jump(modelData.index)}

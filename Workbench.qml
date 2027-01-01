@@ -13,15 +13,15 @@ Rectangle {
  property string status:""
  property bool error:false
  property bool working:false
- property color accent:"#c79eff"
+ property color accent:theme.highlight
  component L:Text{color:"#ecebf6";font.pixelSize:15;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
  component Hint:L{color:"#aaa8bf";font.pixelSize:13}
  component Tile:Rectangle{radius:10;color:"#22232c";border.color:"#363641"}
- component F:TextField{height:40;width:140;selectByMouse:true;color:"white";leftPadding:10;placeholderTextColor:"#9c9aae";background:Rectangle{radius:6;color:"#191a21";border.color:parent.activeFocus?"#bb93fa":"#454653"}}
+ component F:TextField{height:40;width:140;selectByMouse:true;color:"white";leftPadding:10;placeholderTextColor:"#9c9aae";background:Rectangle{radius:6;color:"#191a21";border.color:parent.activeFocus?theme.highlight:"#454653"}}
  component B:Button{
   id:b;property bool primary:false;height:40;implicitWidth:label.implicitWidth+26;opacity:enabled?1:.4
-  contentItem:L{id:label;text:b.text;color:b.primary?"#201532":"#f3f1fa";font.bold:true;font.pixelSize:14;horizontalAlignment:Text.AlignHCenter}
-  background:Rectangle{radius:7;color:b.down?"#75589a":b.primary?w.accent:b.hovered?"#464054":"#343541"}
+  contentItem:L{id:label;text:b.text;color:b.primary?theme.ink:"#f3f1fa";font.bold:true;font.pixelSize:14;horizontalAlignment:Text.AlignHCenter}
+  background:Rectangle{radius:7;color:b.down?Qt.darker(theme.accent,1.45):b.primary?w.accent:b.hovered?Qt.darker(theme.highlight,3.45):"#343541"}
  }
  function refresh(){let next=projects.state();if(JSON.stringify(next)!==JSON.stringify(inventory))inventory=next}
  function call(action,value){
@@ -30,7 +30,7 @@ Rectangle {
   if(r.error||r.status)status=r.error||r.status
   if(r.error)return r
   if(action==="switch"){
-   studio.attributes={};points=[];hits=[];studio.reload();host.note=""
+   studio.attributes=host.vehicleName?studio.cfg.profiles[host.vehicleName]:{};points=[];hits=[];studio.reload();host.note=""
   }
   if(action==="switch"||action==="import"||action==="example")refresh()
   if(r.points){points=r.points;hits=[];route.requestPaint()}
@@ -69,12 +69,15 @@ Rectangle {
     }
     Row{width:parent.width;spacing:14
      Repeater{model:[["Recordings","log",inventory.logs],["GNSS tracks","track",inventory.tracks]]
-      delegate:Tile{required property var modelData;width:(parent.width-14)/2;height:w.height-300
+      delegate:Tile{id:library;required property var modelData;width:(parent.width-14)/2;height:w.height-300
        L{x:18;y:20;font.bold:true;text:modelData[0]+"   /   "+modelData[2].length}
-       B{anchors.right:parent.right;anchors.rightMargin:14;y:10;text:"Import";onClicked:w.call("import",modelData[1])}
-       Hint{x:18;y:75;visible:!modelData[2].length;text:modelData[1]==="log"?"Import a candump .log or start recording.":"Import a timestamped GPX or CSV file."}
+       B{anchors.right:parent.right;anchors.rightMargin:14;y:10;text:"Import";onClicked:if(modelData[1]==="log")host.importRecording();else w.call("import","track")}
+       Hint{x:18;y:75;width:parent.width-36;visible:!modelData[2].length;text:modelData[1]==="log"?"Import .log, .csv, .txt, .blf or an HSCAN / SWCAN pair.":"Import a timestamped GPX or CSV file."}
        ListView{x:16;y:62;width:parent.width-32;height:parent.height-78;clip:true;model:modelData[2];ScrollBar.vertical:ScrollBar{}
-        delegate:L{required property string modelData;width:ListView.view.width-16;height:38;text:modelData}
+        delegate:Row{required property string modelData;width:ListView.view.width-16;height:40;spacing:8
+         L{width:parent.width-(library.modelData[1]==="log"?90:0);height:38;text:parent.modelData}
+         UiChip{text:"Replay";visible:library.modelData[1]==="log";enabled:!host.snap.rec;onClicked:host.playRecording(parent.modelData)}
+        }
        }
       }
      }
@@ -90,14 +93,16 @@ Rectangle {
     Row{spacing:14;width:parent.width
      Tile{width:parent.width*.42;height:w.height-174
       L{x:16;y:14;text:"Track   /   north up";font.bold:true}
-      Canvas{id:route;x:12;y:46;width:parent.width-24;height:parent.height-110
+      Canvas{id:route;
+     Connections{target:theme;function onChanged(){route.requestPaint()}}
+     x:12;y:46;width:parent.width-24;height:parent.height-110
        onPaint:{
         let ctx=getContext("2d");ctx.reset()
         if(!points.length)return
         let xs=points.map(p=>p[2]*Math.cos(points[0][1]*Math.PI/180)),ys=points.map(p=>p[1])
         let x0=Math.min(...xs),y0=Math.max(...ys),dx=Math.max(...xs)-x0,dy=y0-Math.min(...ys)
         let k=Math.min((width-32)/Math.max(dx,1e-8),(height-32)/Math.max(dy,1e-8))
-        ctx.lineWidth=3;ctx.lineJoin="round";ctx.strokeStyle="#bf9bff";ctx.beginPath()
+        ctx.lineWidth=3;ctx.lineJoin="round";ctx.strokeStyle=theme.highlight;ctx.beginPath()
         for(let i=0;i<points.length;i++){
          let x=(xs[i]-x0)*k+(width-dx*k)/2,y=(y0-ys[i])*k+(height-dy*k)/2
          if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y)

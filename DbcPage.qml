@@ -20,7 +20,7 @@ Rectangle {
  property bool failed:false
  property var pending:null
  property bool quitting:false
- property color violet:"#c49aff"
+ property color violet:theme.highlight
  property color muted:"#aaa9ba"
  // The object the Edit, Delete and Layout actions apply to.
  property var target:{
@@ -38,7 +38,7 @@ Rectangle {
  property var widths:view.table.columns.map((name,i)=>{
   let longest=name.length
   for(let row of view.table.rows)longest=Math.max(longest,String(row.cells[i]).length)
-  return Math.min(340,Math.max(76,longest*8+26))
+  return Math.min(340,Math.max(76,longest*8+32))
  })
  property var shownTree:{
   let visible={},list=[]
@@ -64,11 +64,45 @@ Rectangle {
   if(next.error)return
   view=next;kind=next.kind;mi=next.mi;si=next.si;picked=-1
  }
- function open(){
+ function open(channel){
   status="";failed=false
-  let result=call("open")
+  let result=call("open",channel)
+  if(result.error)return false
   refresh()
   if(result.invalid){status="The saved DBC is invalid: "+result.invalid;failed=true;showSource()}
+  return true
+ }
+ function changeChannel(channel){
+  if(open(channel))choose({kind:"messages",mi:-1,si:-1})
+ }
+ function locate(key){
+  let channel=key.startsWith("B:")?"B":"A"
+  if(!open(channel))return
+  if(!key||key.endsWith(":"))return
+  let found=call("locate",key)
+  if(found.mi>=0)choose({kind:"message",mi:found.mi,si:-1})
+  else{
+   choose({kind:"messages",mi:-1,si:-1})
+   status="Channel "+channel+" · "+found.ident+" is undefined. Open a DBC or add a message."
+  }
+ }
+ function sample(){
+  let item=target
+  if(item.mi<0)return
+  if(kind!=="message"||mi!==item.mi)choose({kind:"message",mi:item.mi,si:-1})
+  let result=call("sample",item.mi)
+  if(result.error)return
+  let table=Object.assign({},view.table)
+  if(table.columns[0]!=="Sample"){
+   table.columns=["Sample"].concat(table.columns)
+   table.rows=table.rows.map(r=>Object.assign({},r,{cells:[""].concat(r.cells)}))
+  }
+  table.rows=table.rows.map(r=>Object.assign({},r,{cells:[result.readings[r.cells[1]]||"—"].concat(r.cells.slice(1))}))
+  view=Object.assign({},view,{table:table})
+  sortColumn=1
+ }
+ function duplicate(){
+  if(target.kind==="message"||target.kind==="signal")run("duplicate",target)
  }
  function choose(item){
   kind=item.kind;mi=item.mi;si=item.si;query="";search.text="";sortColumn=0;ascending=true
@@ -99,7 +133,7 @@ Rectangle {
  }
  // A ranked signal from Recordings or GNSS review becomes a draft signal.
  function candidate(hit){
-  open()
+  if(!open(hit.startsWith("B:")?"B":"A"))return
   let found=call("candidate",hit)
   if(found.error)return
   if(found.mi>=0){edit("signal",found.mi,-1,false,found.preset);return}
@@ -119,13 +153,14 @@ Rectangle {
  function confirmQuit(){quitting=true;unsavedPopup.open()}
 
  component T: UiText {}
- component B: UiButton {height:32;implicitWidth:Math.max(34,contentItem.implicitWidth+20)}
+ component B: UiButton {height:32;horizontalPadding:6;implicitWidth:Math.max(34,contentItem.implicitWidth+16)}
  component Panel: Rectangle {radius:10;color:"#212229";border.color:"#31323d"}
  component Dialog_: Popup {
   modal:true;focus:true;anchors.centerIn:parent;padding:20;closePolicy:Popup.CloseOnEscape
-  background:Rectangle{color:"#202129";radius:14;border.color:"#514363"}
+  background:Rectangle{color:"#202129";radius:14;border.color:Qt.darker(theme.highlight,2.25)}
  }
 
+ Shortcut{sequences:["Ctrl+D"];enabled:page.idle;onActivated:page.duplicate()}
  Shortcut{sequences:["Ctrl+N"];enabled:page.idle;onActivated:page.run("replace","")}
  Shortcut{sequences:["Ctrl+O"];enabled:page.idle;onActivated:page.run("import")}
  Shortcut{sequences:["Ctrl+S"];enabled:page.idle;onActivated:page.saved()}
@@ -143,31 +178,38 @@ Rectangle {
  Column{x:20;y:14;width:parent.width-40;spacing:10
   Item{width:parent.width;height:36
    T{id:title;height:36;text:"DBC editor";font.pixelSize:25;font.bold:true}
-   T{x:title.width+16;height:36;color:page.view.dirty?"#ffcd74":page.muted
-    text:page.view.project+" / active.dbc"+(page.view.dirty?"   •   unsaved changes":"")}
+   Row{x:title.width+16;spacing:5
+    Repeater{model:["A","B"]
+     delegate:UiChip{required property string modelData;text:"CAN "+modelData;checked:page.view.channel===modelData
+      onClicked:page.changeChannel(modelData)}}
+   }
+   T{x:title.width+200;width:parent.width-x-248;height:36;color:page.view.dirty?"#ffcd74":page.muted
+    text:page.view.project+" / "+(page.view.vehicle||"Project")+" / "+(page.view.filename||"")+(page.view.dirty?"   •   unsaved changes":"")}
    UiField{id:search;anchors.right:parent.right;width:240;placeholderText:"Find name, ID or unit";onTextEdited:{page.query=text;page.picked=-1}}
   }
-  Row{spacing:5
+  Flow{width:parent.width;spacing:4
    B{text:"New";onClicked:page.run("replace","")}
    B{text:"Open";onClicked:page.run("import")}
    B{text:"Save";primary:true;enabled:page.view.dirty;onClicked:page.saved()}
    B{text:"Export";onClicked:page.run("export")}
-   Item{width:8;height:1}
+   Item{width:3;height:1}
    B{text:"Undo";enabled:!!page.view.canUndo;onClicked:page.run("history",false)}
    B{text:"Redo";enabled:!!page.view.canRedo;onClicked:page.run("history",true)}
-   Item{width:8;height:1}
+   Item{width:3;height:1}
    B{text:"+ Node";onClicked:page.edit("node")}
    B{text:"+ Message";onClicked:page.edit("message")}
    B{text:"+ Signal";enabled:page.target.mi>=0;onClicked:page.newSignal()}
    B{text:"Edit";enabled:page.editable;onClicked:page.editTarget()}
+   B{text:"Copy";enabled:page.target.kind==="message"||page.target.kind==="signal";onClicked:page.duplicate()}
    B{text:"Delete";enabled:page.editable;onClicked:page.askDelete()}
-   Item{width:8;height:1}
+   Item{width:3;height:1}
+   B{text:"Sample";enabled:page.target.mi>=0;onClicked:page.sample()}
    B{text:"Layout";enabled:page.target.mi>=0;onClicked:page.edit("message",page.target.mi,-1,true)}
    B{text:page.asHex?"Hex":"Dec";onClicked:{page.asHex=!page.asHex;page.refresh()}}
    B{text:"Source";onClicked:page.showSource()}
   }
-  Row{width:parent.width;height:page.height-146;spacing:12
-   Panel{width:252;height:parent.height
+  Row{width:parent.width;height:page.height-y-16;spacing:12
+   Panel{id:treePanel;width:theme.options.tree;height:parent.height
     ListView{id:objects;x:8;y:8;width:parent.width-16;height:parent.height-16;clip:true;model:page.shownTree
      ScrollBar.vertical:ScrollBar{}
      // Keep the scroll position when the model is rebuilt.
@@ -177,7 +219,7 @@ Rectangle {
      delegate:Rectangle{
       id:node;required property var modelData
       property bool chosen:modelData.kind===page.kind&&modelData.mi===page.mi&&modelData.si===page.si
-      width:ListView.view.width;height:28;radius:5;color:chosen?"#362c49":over.containsMouse?"#282933":"transparent"
+      width:ListView.view.width;height:28;radius:5;color:chosen?Qt.darker(theme.highlight,3.45):over.containsMouse?"#282933":"transparent"
       MouseArea{id:over;anchors.fill:parent;hoverEnabled:true;acceptedButtons:Qt.LeftButton|Qt.RightButton
        onClicked:mouse=>{page.choose(node.modelData);if(mouse.button===Qt.RightButton)actions.popup()}
        onDoubleClicked:{if(page.editable)page.editTarget();else if(node.modelData.children)page.toggle(node.modelData.id)}}
@@ -188,7 +230,7 @@ Rectangle {
      }
     }
    }
-   Panel{width:parent.width-264;height:parent.height
+   Panel{width:parent.width-treePanel.width-12;height:parent.height
     Flickable{id:across;x:10;y:8;width:parent.width-20;height:parent.height-42;clip:true;boundsBehavior:Flickable.StopAtBounds
      contentWidth:Math.max(width,page.widths.reduce((a,b)=>a+b,0));contentHeight:height;flickableDirection:Flickable.HorizontalFlick
      ScrollBar.horizontal:ScrollBar{}
@@ -205,7 +247,7 @@ Rectangle {
       ScrollBar.vertical:ScrollBar{}
       delegate:Rectangle{
        id:line;required property var modelData;required property int index
-       width:ListView.view.width;height:28;color:page.picked===index?"#4d396d":index%2?"#25262f":"transparent"
+       width:ListView.view.width;height:28;color:page.picked===index?Qt.darker(theme.highlight,2.25):index%2?"#25262f":"transparent"
        Row{
         Repeater{model:line.modelData.cells
          delegate:T{required property string modelData;required property int index;width:page.widths[index]||76;height:28;leftPadding:8;rightPadding:4;font.pixelSize:13;text:modelData.replace(/\n/g," ")}}
@@ -228,6 +270,7 @@ Rectangle {
   MenuItem{text:"New signal";enabled:page.target.mi>=0;onTriggered:page.newSignal()}
   MenuItem{text:"New node";onTriggered:page.edit("node")}
   MenuSeparator{}
+  MenuItem{text:"Duplicate";enabled:page.target.kind==="message"||page.target.kind==="signal";onTriggered:page.duplicate()}
   MenuItem{text:"Properties";enabled:page.editable;onTriggered:page.editTarget()}
   MenuItem{text:"Layout";enabled:page.target.mi>=0;onTriggered:page.edit("message",page.target.mi,-1,true)}
   MenuItem{text:"Delete";enabled:page.editable;onTriggered:page.askDelete()}

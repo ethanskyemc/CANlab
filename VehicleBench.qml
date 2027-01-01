@@ -21,6 +21,11 @@ WebEngineView {
         function manage() { view.host.manager() }
         function exportDbc() { return api.exportBenchDbc() }
     }
+    function applyTheme() {
+        view.runJavaScript("document.documentElement.style.setProperty('--violet','" + theme.highlight + "')")
+    }
+    Connections { target: theme; function onChanged() { view.applyTheme() } }
+    onLoadingChanged: info => { if (info.status === WebEngineView.LoadSucceededStatus) applyTheme() }
     onNavigationRequested: request => {
         if (request.url.toString().split("#")[0] !== Qt.resolvedUrl("vehiclelab/data/index.html").toString())
             request.action = WebEngineNavigationRequest.IgnoreRequest

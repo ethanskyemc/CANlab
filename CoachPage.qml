@@ -22,7 +22,7 @@ Item {
  property bool named:!!titleInput.text.trim()
  property var plan:guided&&visible?lab.preview(pattern.text,prep,rest,hold):({})
  property bool ready:cap.live&&named&&!plan.error
- property color violet:"#c49aff"
+ property color violet:theme.highlight
  property color muted:"#aaa9ba"
  property color cueColor:!running?"#77758a":step[0]==="RELEASE"?"#ff8799":step[0]==="HOLD"?"#72bbff":step[0].startsWith("READY")?"#ffcd74":step[2]===0?"#ccc9df":"#64efd0"
  onRemainingChanged:ring.requestPaint()
@@ -130,8 +130,9 @@ Item {
   Item{id:live;visible:page.guided;width:parent.width;height:parent.height-pad.height-28
    Canvas{id:ring;anchors.centerIn:parent;width:Math.max(0,Math.min(parent.height-24,parent.width-40,360));height:width
     onWidthChanged:requestPaint()
+    Connections{target:theme;function onChanged(){ring.requestPaint()}}
     onPaint:{let g=getContext("2d");g.reset()
-     for(let i=0;i<2;i++){g.beginPath();g.strokeStyle=i?page.cueColor:"#302c42";g.lineWidth=10
+     for(let i=0;i<2;i++){g.beginPath();g.strokeStyle=i?page.cueColor:Qt.darker(theme.highlight,3.45);g.lineWidth=10
      g.arc(width/2,height/2,Math.max(0,width/2-10),-Math.PI/2,Math.PI*2*(i?(page.running?page.remaining/page.step[1]:0):1)-Math.PI/2);g.stroke()}}}
    Column{anchors.centerIn:parent;width:ring.width-48;spacing:4
     T{width:parent.width;horizontalAlignment:Text.AlignHCenter;font.pixelSize:Math.max(18,ring.width/11);font.bold:true;color:page.cueColor

@@ -2,7 +2,7 @@
 from hunt import Hunt
 from simulator import Simulator
 from links import stream,replay
-import math, time, socket, struct, pathlib, threading, collections
+import math, time, socket, struct, pathlib, threading, collections, copy
 
 def interfaces():
     names = []
@@ -33,6 +33,7 @@ class Engine:
         self.reset()
 
     def reset(self):
+        self.name='Disconnected'
         self.recent=collections.deque(maxlen=5)
         self.workers=[]
         self.pause=threading.Event()
@@ -176,8 +177,25 @@ class Engine:
             self.latest[key] = data
             self.hist[key].append(data)
 
+    def snapshot(self):
+        """Copy only monitor data, without sockets, recordings or simulator resources."""
+        with self.lock:
+            frozen = copy.copy(self)
+            frozen.timestamp = time.monotonic()
+            frozen.latest = self.latest.copy()
+            frozen.base = self.base.copy()
+            frozen.changed = self.changed.copy()
+            frozen.activity = self.activity.copy()
+            frozen.count = self.count.copy()
+            frozen.hist = {key: tuple(history) for key, history in self.hist.items()}
+            frozen.rate = {key: deque.copy() for key, deque in self.rate.items()}
+            frozen.recent = self.recent.copy()
+            frozen.hunt = copy.deepcopy(self.hunt)
+            frozen.states = self.states.copy()
+            return frozen
+
     def inspect(self,key,col):
-        now = time.monotonic()
+        now = getattr(self, 'timestamp', time.monotonic())
         data = self.latest.get(key,b'')
         base = self.base.get(key,b'')
         stats = {}

@@ -1,5 +1,6 @@
 # CANlab 0.6.1 | Project folders, DBC revisions and GNSS review
 import json
+import hashlib
 import re
 import shutil
 import threading
@@ -8,6 +9,7 @@ from pathlib import Path
 import cantools
 from PyQt6.QtCore import QObject,pyqtSlot
 from PyQt6.QtWidgets import QFileDialog
+from recording_import import import_recording
 from analysis_tools import add_signal, candidate_fields, read_track, speed_matches
 
 
@@ -21,8 +23,12 @@ class Projects(QObject):
         self.result={}
         self.busy=False
         self.original=None
+        self.vehicle = ''
+        self.channel = 'A'
         self.points=[]
         self.editor=None
+        self.importing=False
+        self.import_result={}
 
     @pyqtSlot(result='QVariantMap')
     def state(self):
@@ -33,7 +39,7 @@ class Projects(QObject):
                     folder=str(path))
 
     def activate(self,name):
-        if self.lab.stream or self.lab.busy or self.busy:
+        if self.lab.stream or self.lab.busy or self.busy or self.importing:
             raise ValueError('Finish recording and analysis first')
         if self.editor and self.editor.dirty:
             raise ValueError('Save or discard the DBC editor draft first')
@@ -45,61 +51,110 @@ class Projects(QObject):
         path.mkdir(exist_ok=True)
         self.current=name
         self.lab.root=path
+        self.original=None
         self.lab.fields={}
         self.lab.output=[]
         self.points=[]
         self.result={}
         self.bridge.reload()
 
+    def db_path(self, channel=None):
+        channel = channel or self.channel
+        if channel not in ('A', 'B'):
+            raise ValueError('Select channel A or B')
+        folder = self.lab.root
+        if self.vehicle:
+            key = hashlib.sha256(self.vehicle.encode()).hexdigest()
+            folder = folder / 'vehicles' / key
+        return folder / ('active.dbc' if channel == 'A' else 'active-B.dbc')
+
+    def select_vehicle(self, name):
+        if name == self.vehicle:
+            return
+        if name and name not in self.lab.profiles:
+            raise ValueError('Save the vehicle profile first')
+        if self.lab.stream or self.busy or self.lab.busy or self.importing:
+            raise ValueError('Finish recording and analysis first')
+        if self.editor and self.editor.dirty:
+            raise ValueError('Save or discard the DBC editor draft first')
+        self.vehicle = name
+        self.original = None
+        self.bridge.reload()
+
+    def select_channel(self, channel):
+        if self.editor and self.editor.dirty and channel != self.channel:
+            raise ValueError('Save or discard the DBC editor draft first')
+        self.db_path(channel)
+        self.channel = channel
+
     def read_db(self):
-        path=self.lab.root/'active.dbc'
+        path=self.db_path()
         self.original=path.read_bytes() if path.exists() else None
         return (self.original or b'').decode('cp1252').replace('\r\n','\n')
 
     def save_db(self,text):
         db=cantools.database.load_string(text,'dbc',strict=True)
-        path=self.lab.root/'active.dbc'
+        path=self.db_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
         if (path.read_bytes() if path.exists() else None)!=self.original:
             raise ValueError('DBC changed on disk. Reload before saving.')
         data=text.encode('cp1252')
         if self.original is not None:
             revisions=path.parent/'revisions'
             revisions.mkdir(exist_ok=True)
-            (revisions/f'{time.time_ns()}.dbc').write_bytes(self.original)
+            prefix = 'B-' if self.channel == 'B' else ''
+            (revisions/f'{prefix}{time.time_ns()}.dbc').write_bytes(self.original)
         tmp=path.with_suffix('.dbc.tmp')
         tmp.write_bytes(data)
         tmp.replace(path)
         self.original=data
         self.bridge.reload()
-        return f'Saved and activated • {len(db.messages)} messages'
+        return f'Channel {self.channel} saved • {len(db.messages)} messages'
+
+    @pyqtSlot(str, result=str)
+    def chooseRecording(self, title):
+        return QFileDialog.getOpenFileName(None, title, str(self.lab.root),
+            'CAN recordings (*.log *.txt *.csv *.blf)')[0]
+
+    @pyqtSlot(str, str, bool, str, result=str)
+    def importRecording(self, first, second, align, offset):
+        if self.importing or self.lab.stream or self.busy or self.lab.busy:
+            return 'Finish recording, import or analysis first'
+        self.importing = True
+        self.import_result = {}
+        folder = self.lab.root
+        def worker():
+            try:
+                self.import_result = import_recording(folder, first, second, align, offset)
+            except Exception as exc:
+                self.import_result = dict(error=str(exc))
+            finally:
+                self.importing = False
+        threading.Thread(target=worker, daemon=True).start()
+        return ''
+
+    @pyqtSlot(result='QVariantMap')
+    def importResult(self):
+        return dict(self.import_result, running=self.importing)
 
     def upload(self,kind):
-        filters={'log':'CAN log (*.log)','track':'GNSS (*.csv *.gpx)','dbc':'DBC (*.dbc)'}
+        if kind == 'log':
+            name = self.chooseRecording('Import recording')
+            return import_recording(self.lab.root, name) if name else {}
+        filters={'track':'GNSS (*.csv *.gpx)','dbc':'DBC (*.dbc)'}
         name=QFileDialog.getOpenFileName(None,'Import '+kind,str(self.lab.root),filters[kind])[0]
         if not name:
             return {}
         src=Path(name)
         if kind=='dbc':
             return dict(text=src.read_bytes().decode('cp1252'),status='Draft imported. Validate and save to activate.')
-        path=self.lab.root
-        if kind=='track':
-            read_track(src)
-            path=path/'tracks'
-            path.mkdir(exist_ok=True)
+        read_track(src)
+        path=self.lab.root/'tracks'
+        path.mkdir(exist_ok=True)
         dest=path/src.name
-        if dest.exists() or (kind=='log' and dest.with_suffix('.jsonl').exists()):
+        if dest.exists():
             raise ValueError('This filename already exists in the project')
-        if kind=='log':
-            from capture import frames
-            if next(frames(src),None) is None:
-                raise ValueError('No timestamped candump frames found')
         shutil.copyfile(src,dest)
-        if kind=='log':
-            side=src.with_suffix('.jsonl')
-            if side.exists():
-                shutil.copyfile(side,dest.with_suffix('.jsonl'))
-            else:
-                dest.with_suffix('.jsonl').write_text('')
         return dict(status='Imported '+src.name)
 
     @pyqtSlot(str,str,result='QVariantMap')

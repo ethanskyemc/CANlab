@@ -82,8 +82,6 @@ def properties(db,kind,mi,si,values):
         obj.senders[:]=values['Transmitters'].replace(',',' ').split()
     else:
         msg=db.messages[mi]
-        if msg.is_multiplexed() and si<0:
-            raise ValueError('Add multiplexed signal assignments in DBC source')
         if any(s.name==name and i!=si for i,s in enumerate(msg.signals)):
             raise ValueError('Duplicate signal name')
         length=int(values['Length (bit)'])
@@ -103,6 +101,24 @@ def properties(db,kind,mi,si,values):
                         other.multiplexer_signal=name
             for group in msg.signal_groups or []:
                 group.signal_names[:]=[name if n==obj.name else n for n in group.signal_names]
+        if 'Multiplexing' in values:
+            role = values['Multiplexing']
+            if obj.is_multiplexer and role != 'Selector' and any(
+                    signal.multiplexer_signal == name for signal in msg.signals):
+                raise ValueError('Reassign dependent signals before removing their selector')
+            obj.is_multiplexer = role == 'Selector'
+            obj.multiplexer_signal = None
+            obj.multiplexer_ids = None
+            if role not in ('None', 'Selector'):
+                selector = next((signal for signal in msg.signals
+                                 if signal.name == role and signal.is_multiplexer and signal is not obj), None)
+                if selector is None:
+                    raise ValueError('Choose a valid multiplex selector')
+                ids = sorted({int(value, 0) for value in values['Mux values'].replace(',', ' ').split()})
+                if not ids or min(ids) < 0 or max(ids) >= 1 << selector.length:
+                    raise ValueError('Enter selector values within the selector bit range')
+                obj.multiplexer_signal = selector.name
+                obj.multiplexer_ids = ids
         obj.name=name
         obj.start=start
         obj.length=length
@@ -196,8 +212,10 @@ def form(db,kind,mi=-1,si=-1,preset=None):
     if kind=='signal':
         p=preset or {}
         info.append(['Message',msg.name+'   •   '+hex(msg.frame_id)])
-        if obj and (obj.is_multiplexer or obj.multiplexer_signal):
-            info.append(['Multiplexing','Selector' if obj.is_multiplexer else f'{obj.multiplexer_signal} = {obj.multiplexer_ids}'])
+        selectors = [s.name for s in msg.signals if s.is_multiplexer and s is not obj]
+        role = 'Selector' if obj and obj.is_multiplexer else (obj.multiplexer_signal if obj else None)
+        field('Multiplexing', role or 'None', ['None', 'Selector'] + selectors)
+        field('Mux values', ', '.join(map(str, obj.multiplexer_ids or [])) if obj else '')
         field('Start bit',obj.start if obj else p.get('start',0))
         field('Length (bit)',obj.length if obj else p.get('length',8))
         big=obj.byte_order=='big_endian' if obj else p.get('big')
@@ -234,8 +252,11 @@ def remove(db,kind,mi,si):
         db.messages.pop(mi)
     elif kind=='signal':
         msg=db.messages[mi]
-        if msg.is_multiplexed() or msg.signal_groups:
-            raise ValueError('Use Source to edit multiplexed or grouped signals.')
+        signal = msg.signals[si]
+        if any(s.multiplexer_signal == signal.name for s in msg.signals):
+            raise ValueError('Remove or reassign dependent signals first')
+        if any(signal.name in group.signal_names for group in msg.signal_groups or []):
+            raise ValueError('Remove the signal from its group first')
         msg.signals.pop(si)
         msg.refresh()
     else:
@@ -327,6 +348,7 @@ class Editor(QObject):
         super().__init__()
         self.projects=projects
         self.project=None
+        self.path=None
         self.text=self.saved=''
         self.db=load('')
         self.undo_stack,self.redo_stack=[],[]
@@ -337,12 +359,16 @@ class Editor(QObject):
 
     def open(self):
         """Read the project database again unless there is a draft to keep."""
-        if self.dirty and self.project==self.projects.current:
+        path = self.projects.db_path()
+        if self.dirty:
+            if path != self.path:
+                raise ValueError('Save or discard the DBC editor draft first')
             return {}
         text=self.projects.read_db()
-        if text!=self.text or self.project!=self.projects.current:
+        if text!=self.text or self.path!=path:
             self.undo_stack,self.redo_stack=[],[]
         self.project=self.projects.current
+        self.path=path
         self.text=self.saved=text
         try:
             self.db=load(text)
@@ -365,12 +391,16 @@ class Editor(QObject):
             self.text,self.db=source.pop(),db
 
     def save(self):
+        if self.path != self.projects.db_path():
+            raise ValueError('Open the current database before saving')
         status=self.projects.save_db(self.text)
         self.saved=self.text
         return status
 
     def run(self,action,d):
         if action=='open':
+            if d:
+                self.projects.select_channel(d)
             return self.open()
         if action=='view':
             key=(d['kind'],d['mi'],d['si'])
@@ -379,12 +409,26 @@ class Editor(QObject):
                     key[0] in ('signal','global') and key[2]>=len(self.db.messages[key[1]].signals) or
                     key[0] in ('node','tx','rx','txsig','rxsig') and key[2]>=len(self.db.nodes)):
                 key=('messages',-1,-1)
-            return dict(project=self.project or self.projects.current,dirty=self.dirty,
+            return dict(project=self.project or self.projects.current, dirty=self.dirty,
+                        vehicle=self.projects.vehicle, channel=self.projects.channel,
+                        filename=self.projects.db_path().name,
                         canUndo=bool(self.undo_stack),canRedo=bool(self.redo_stack),
                         kind=key[0],mi=key[1],si=key[2],
                         tree=tree(self.db,self.project,d['hex']),
                         table=table(self.db,self.project,*key,d['hex']),
                         summary=f'{len(self.db.messages)} messages  •  {sum(len(m.signals) for m in self.db.messages)} signals')
+        if action=='sample':
+            msg = self.db.messages[d]
+            key = self.projects.channel + ':' + ident_hex(msg)
+            bridge = self.projects.bridge
+            source = bridge.frozen or self.projects.lab.bus
+            with source.lock:
+                data = source.latest.get(key)
+            if data is None:
+                return dict(status='No frame for ' + key, readings={})
+            decoded = msg.decode(data)
+            return dict(status=key + '   ·   ' + data.hex(' ').upper(),
+                        readings={name: str(value) for name, value in decoded.items()})
         if action=='form':
             return form(self.db,d['kind'],d['mi'],d['si'],d.get('preset'))
         if action=='commit':
@@ -417,8 +461,10 @@ class Editor(QObject):
             path=QFileDialog.getSaveFileName(None,'Export DBC','export.dbc','Database (*.dbc)')[0]
             if not path:
                 return {}
-            if Path(path).resolve()==(self.projects.lab.root/'active.dbc').resolve():
+            if Path(path).resolve()==self.projects.db_path().resolve():
                 return dict(status=self.save())
+            if Path(path).resolve() in [self.projects.db_path(ch).resolve() for ch in 'AB']:
+                raise ValueError('Select the other channel before saving its database')
             Path(path).write_bytes(self.text.encode('cp1252'))
             return dict(status='Exported '+Path(path).name)
         if action=='save':
@@ -426,6 +472,52 @@ class Editor(QObject):
         if action=='discard':
             self.text=self.saved
             return self.open()
+        if action=='locate':
+            ident = d.split(':')[-1]
+            mi = next((i for i,m in enumerate(self.db.messages) if ident_hex(m)==ident), -1)
+            return dict(mi=mi, ident=ident)
+        if action=='duplicate':
+            import copy
+            source = self.db.messages[d['mi']]
+            db = load(self.text)
+            if d['kind'] == 'message':
+                obj = copy.deepcopy(source)
+                used = {m.frame_id for m in db.messages if m.is_extended_frame == obj.is_extended_frame}
+                limit = 1 << (29 if obj.is_extended_frame else 11)
+                new_id = next((n for n in range(obj.frame_id + 1, limit) if n not in used), None)
+                if new_id is None:
+                    new_id = next((n for n in range(obj.frame_id) if n not in used), None)
+                if new_id is None:
+                    raise ValueError('No free IDs')
+                obj.frame_id = new_id
+                names = {m.name for m in db.messages}
+                db.messages.append(obj)
+            else:
+                msg = db.messages[d['mi']]
+                obj = copy.deepcopy(source.signals[d['si']])
+                if obj.is_multiplexer:
+                    raise ValueError('Select a data signal to duplicate')
+                names = {s.name for s in msg.signals}
+                occupied = {bit for sig in msg.signals for bit in bits(sig)}
+                for start in range(msg.length * 8):
+                    obj.start = start
+                    positions = list(bits(obj))
+                    if max(positions) < msg.length * 8 and not occupied.intersection(positions):
+                        break
+                else:
+                    raise ValueError('No free bits for a copy')
+                msg.signals.append(obj)
+            suffix = 1
+            while True:
+                tail = '_copy' + str(suffix)
+                name = obj.name[:32-len(tail)] + tail
+                if name not in names:
+                    break
+                suffix += 1
+            obj.name = name
+            db.refresh()
+            self.apply(db.as_dbc_string())
+            return dict(status='Duplicated as ' + name)
         if action=='candidate':
             fields=candidate_fields(d)
             mi=next((i for i,m in enumerate(self.db.messages) if ident_hex(m)==fields['ident']),-1)
@@ -442,6 +534,6 @@ class Editor(QObject):
             result=self.run(action,json.loads(payload))
         except Exception as exc:
             result=dict(error=str(exc))
-        if action not in ('view','form','limits','source','candidate'):
+        if action not in ('view','form','limits','source','candidate','sample','locate'):
             self.changed.emit()
         return result

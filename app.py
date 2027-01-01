@@ -1,5 +1,6 @@
-# CANlab 0.6.7 - VehicleLab simulator
+# CANlab 0.6.8 - Settings and paired imports
 from lab import Lab
+from preferences import Preferences
 from projects import Projects
 from dbc_window import Editor
 import threading, os, sys, datetime, json, time
@@ -81,6 +82,8 @@ class Bridge(QObject):
     @pyqtSlot(str,result=str)
     def configure(self,raw):
         try:
+            if bus.sim.channel:
+                return 'Stop transmission first'
             if bus.file:
                 return 'Stop recording first'
             configs=json.loads(raw)
@@ -108,6 +111,7 @@ class Bridge(QObject):
                 bus.configure(configs,target)
             else:
                 bus.configure(configs)
+            self.frozen = None
             self.reload()
             return ''
         except Exception as exc:
@@ -169,7 +173,29 @@ class Bridge(QObject):
             bus.pause.set()
 
     db = None
+    databases = {}
+    frozen = None
     note = ''
+
+    @pyqtSlot(bool)
+    def freeze(self, enabled):
+        self.frozen = bus.snapshot() if enabled else None
+
+    @pyqtSlot(str, result=str)
+    def selectVehicle(self, name):
+        try:
+            projects.select_vehicle(name)
+            return ''
+        except (ValueError, OSError) as exc:
+            return str(exc)
+
+    @pyqtSlot(str, result=str)
+    def playRecording(self, name):
+        if name not in lab.logs():
+            return 'Choose a completed recording'
+        if bus.sim.channel:
+            return 'Stop transmission first'
+        return self.configure(json.dumps([['Replay', str(lab.root / (name + '.log')), '1']]))
     @pyqtSlot(result='QStringList')
     def scan(self):
         return interfaces()
@@ -178,22 +204,32 @@ class Bridge(QObject):
     def connectBus(self,name):
         if name in interfaces():
             bus.start(name)
-            self.reload()
+        self.reload()
 
     @pyqtSlot()
     def reload(self):
-        self.db = None
-        self.note = 'No active.dbc'
-        try:
-            if (lab.root/'active.dbc').exists():
-                self.db = cantools.database.load_file(str(lab.root/'active.dbc'))
-                self.note = 'DBC loaded'
-        except Exception as e:
-            self.note = str(e)
+        self.databases = {}
+        labels = []
+        for channel in ('A', 'B'):
+            path = projects.db_path(channel)
+            try:
+                if path.exists():
+                    self.databases[channel] = cantools.database.load_file(str(path))
+                    labels.append(channel + ' · ' + str(len(self.databases[channel].messages)) + ' messages')
+                else:
+                    labels.append(channel + ' · No DBC')
+            except Exception as exc:
+                labels.append(channel + ' · ' + str(exc))
+        self.db = self.databases.get('A')
+        self.note = '   /   '.join(labels)
+
+    def decoder(self, key):
+        return self.databases.get(key.partition(':')[0] if ':' in key else 'A')
 
     @pyqtSlot(result=str)
     def record(self):
         if bus.name=="Replay": return "Replay is offline"
+        if not bus.config: return "Connect an interface first"
         return lab.record()
 
     @pyqtSlot(str)
@@ -217,14 +253,15 @@ class Bridge(QObject):
 
     @pyqtSlot(str,int,str,result='QVariantMap')
     def poll(self,key,col,plot):
-        with bus.lock:
-            extra = bus.inspect(key,col)
-            frames = bus.latest.copy()
-            points = [d[col] for d in bus.hist.get(key,()) if col<len(d)]
-            history=list(bus.hist.get(key,()))
-            changed=[k for k,v in bus.changed.items() if time.monotonic()-v<.6]
-            recent=list(bus.recent)
-            total = bus.total
+        source = self.frozen or bus
+        with source.lock:
+            extra = source.inspect(key,col)
+            frames = source.latest.copy()
+            points = [d[col] for d in source.hist.get(key,()) if col<len(d)]
+            history=list(source.hist.get(key,()))
+            changed=[k for k,v in source.changed.items() if getattr(source, "timestamp", time.monotonic())-v<.6]
+            recent=list(source.recent)
+            total = source.total
             rec = bool(bus.file)
         ident=key.split(':')[-1]
         decoded = ''
@@ -233,13 +270,13 @@ class Bridge(QObject):
             points=[int.from_bytes(d[col:col+2],'little' if plot=='LE16' else 'big') for d in history if len(d)>col+1]
         elif plot.startswith('Bit '):
             points=[(v>>int(plot[-1]))&1 for v in points]
-        decoder = self.db
+        decoder = self.decoder(key)
         if bus.sim.channel and key.startswith(bus.sim.channel + ':'):
             if not hasattr(self, 'sim_db'):
                 from simulator import DBC
                 self.sim_db = cantools.database.load_file(str(DBC))
             decoder = self.sim_db
-        if key in frames and decoder and bus.name!='Demo':
+        if key in frames and decoder:
             try:
                 msg = decoder.get_message_by_frame_id(int(ident,16) | (0x80000000 if len(ident)==8 else 0))
                 if msg.is_extended_frame == (len(ident)==8):
@@ -268,8 +305,10 @@ except ImportError:
     web_available = False
 
 app = QApplication(sys.argv)
+preferences = Preferences(root)
+preferences.setParent(app)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.7')
+app.setApplicationVersion('0.6.8')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -279,6 +318,7 @@ ui.rootContext().setContextProperty('dbc',projects.editor)
 ui.rootContext().setContextProperty('projects',projects)
 ui.rootContext().setContextProperty('lab',lab)
 ui.rootContext().setContextProperty('api',bridge)
+ui.rootContext().setContextProperty('theme',preferences)
 ui.rootContext().setContextProperty('webAvailable',web_available)
 ui.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name('Main.qml'))))
 if not ui.rootObjects():

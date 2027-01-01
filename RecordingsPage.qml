@@ -21,7 +21,7 @@ Item {
  property var decided:({})
  property var runNames:Object.values(report.runs)
  property var shown:view&&hitsView===view?(hideChurn?hits.filter(h=>!h.includes("high churn")):hits):[]
- property color violet:"#c49aff"
+ property color violet:theme.highlight
  property color muted:"#aaa9ba"
 
  function reload(){
@@ -62,7 +62,7 @@ Item {
     property var info:page.parts(modelData)
     property bool chosen:page.selected===modelData
     width:ListView.view.width;height:52;radius:7;activeFocusOnTab:true
-    color:chosen?"#362c49":touch.containsMouse?"#282933":"transparent";border.color:activeFocus?page.violet:"transparent"
+    color:chosen?Qt.darker(theme.highlight,3.45):touch.containsMouse?"#282933":"transparent";border.color:activeFocus?page.violet:"transparent"
     Keys.onSpacePressed:page.select(modelData)
     Keys.onReturnPressed:page.select(modelData)
     Accessible.role:Accessible.ListItem;Accessible.name:modelData
@@ -74,9 +74,11 @@ Item {
  }
 
  Rectangle{id:detail;x:side.width+12;width:parent.width-x;height:parent.height;radius:10;color:"#212229";border.color:"#31323d"
-  T{visible:!page.logs.length;anchors.centerIn:parent;color:page.muted;text:"No completed captures yet. Stop a recording to review it here."}
+  T{visible:!page.logs.length;anchors.centerIn:parent;color:page.muted;text:"Import a recording or stop a capture to review it here."}
+  T{visible:page.view===0&&!!page.logs.length&&!page.report.events.length;anchors.centerIn:parent;color:page.muted;text:"Use Replay to inspect the imported frames."}
   Column{id:head;visible:!!page.logs.length;x:14;y:12;width:parent.width-28;spacing:10
    Row{spacing:4
+    UiButton{text:"Replay";height:32;primary:true;enabled:!page.cap.live&&!page.busy;onClicked:page.cap.host.playRecording(page.selected)}
     Repeater{model:["Timeline","Find signals","Compare logs"]
      delegate:UiChip{required property string modelData;required property int index;text:modelData;checked:page.view===index;onClicked:page.view=index}}
    }

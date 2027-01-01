@@ -14,7 +14,7 @@ Item {
             confirm.checked = false
     }
     property color muted: "#aaa9ba"
-    property color accent: "#c49aff"
+    property color accent: theme.highlight
 
     function controls() {
         return [ignition.currentIndex, range.currentIndex, pedal.value, brake.value,
