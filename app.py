@@ -1,4 +1,4 @@
-# CANlab 0.6.5 - DBC editor in the main window
+# CANlab 0.6.6 - VehicleLab simulator
 from lab import Lab
 from projects import Projects
 from dbc_window import Editor
@@ -113,6 +113,29 @@ class Bridge(QObject):
         except Exception as exc:
             return str(exc)
 
+    @pyqtSlot(result='QVariantMap')
+    def simulator(self):
+        return bus.sim.info()
+
+    @pyqtSlot(str, int, bool, str, result=str)
+    def startSimulator(self, channel, network, dynamic, inputs):
+        try:
+            bus.sim.start(channel, network, dynamic, json.loads(inputs))
+            return ''
+        except Exception as error:
+            return str(error)
+
+    @pyqtSlot(str)
+    def updateSimulator(self, inputs):
+        try:
+            bus.sim.update(json.loads(inputs))
+        except (ValueError, TypeError):
+            bus.sim.stop()
+
+    @pyqtSlot()
+    def stopSimulator(self):
+        bus.sim.stop()
+
     @pyqtSlot()
     def stopPlayback(self):
         if bus.name=='Replay':
@@ -190,9 +213,15 @@ class Bridge(QObject):
             points=[int.from_bytes(d[col:col+2],'little' if plot=='LE16' else 'big') for d in history if len(d)>col+1]
         elif plot.startswith('Bit '):
             points=[(v>>int(plot[-1]))&1 for v in points]
-        if key in frames and self.db and bus.name!='Demo':
+        decoder = self.db
+        if bus.sim.channel and key.startswith(bus.sim.channel + ':'):
+            if not hasattr(self, 'sim_db'):
+                from simulator import DBC
+                self.sim_db = cantools.database.load_file(str(DBC))
+            decoder = self.sim_db
+        if key in frames and decoder and bus.name!='Demo':
             try:
-                msg = self.db.get_message_by_frame_id(int(ident,16) | (0x80000000 if len(ident)==8 else 0))
+                msg = decoder.get_message_by_frame_id(int(ident,16) | (0x80000000 if len(ident)==8 else 0))
                 if msg.is_extended_frame == (len(ident)==8):
                     signals=['DBC '+sig.name for sig in msg.signals]
                     if plot in signals:
@@ -213,7 +242,7 @@ class Bridge(QObject):
 
 app = QApplication(sys.argv)
 app.setApplicationName('CANlab')
-app.setApplicationVersion('0.6.5')
+app.setApplicationVersion('0.6.6')
 ui = QQmlApplicationEngine()
 bridge = Bridge()
 lab=Lab(root,bus,bridge)
@@ -229,6 +258,8 @@ if not ui.rootObjects():
 class QuitGuard(QObject):
     # Cmd+Q and the Dock quit without closing the window first, which would drop a DBC draft.
     def eventFilter(self,obj,event):
+        if event.type()==QEvent.Type.Quit:
+            bus.sim.stop()
         if event.type()==QEvent.Type.Quit and projects.editor.dirty:
             ui.rootObjects()[0].close()
             event.ignore()
@@ -264,6 +295,12 @@ if '--smoke-test' in sys.argv:
             bridge.savePreset('smoke',json.dumps([['Kvaser Mac','0','500000']]))
             assert bridge.presets()['smoke'][0][1]=='0'
             assert bridge.poll('A:123',0,'Byte')['total']>0
+            from simulator import DBC, load_model
+            assert len(cantools.database.load_file(str(DBC)).messages) == 29
+            model = load_model()
+            session = model.create_session(1, False)
+            model.destroy_session(session)
+            assert not bridge.simulator()['active']
             assert not bridge.scanError,bridge.scanError
             # Exercise the real connection form validator without opening a vehicle bus.
             check=Bridge()

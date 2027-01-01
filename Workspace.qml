@@ -47,21 +47,22 @@ Rectangle {
   Sub{x:190;anchors.verticalCenter:parent.verticalCenter;text:page===0?"Workspace    /    Start screen":"Workspace    /    "+nav[page-1][0]}
   Row{anchors.right:parent.right;anchors.rightMargin:22;anchors.verticalCenter:parent.verticalCenter;spacing:12
    L{height:40;color:feed.rec?"#ff92ac":"#86ddbb";text:(feed.rec?"●   REC   ":"●   ")+host.active}
+   Action{visible:host.simulation.active;text:"■  Stop TX · "+host.simulation.channel;primary:true;onClicked:host.stopTx()}
    Action{enabled:page===0||host.active!=="Replay";text:page===0?"Bus overview   →":feed.rec?"Stop recording":"●   Record";primary:true;onClicked:{
     if(page===0)go(1);else{studio.stopRun();host.toggleRecord();studio.message=host.note;if(page===6)studio.reload()}
    }}
   }
  }
- property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"],["Projects","folder"],["DBC editor","file"],["GNSS","bars"]]
+ property var nav:[["Overview","grid"],["Frame monitor","list"],["Find bits","target"],["Log details","file"],["Trigger coach","pulse"],["Recordings","folder"],["Vehicle","car"],["Projects","folder"],["DBC editor","file"],["GNSS","bars"],["Simulator","car"]]
  Rectangle{visible:page>0;y:60;width:side;height:parent.height-60;color:"#1d1e25"
   Column{x:10;y:24;spacing:5
-   Tag{x:11;text:"WORKSPACE";height:28;color:muted}
+   Tag{x:11;text:"WORKSPACE";height:22;color:muted}
    Repeater{model:nav
     delegate:Rectangle{required property int index;required property var modelData
-     width:144;height:39;radius:7;property bool chosen:page===index+1
+     width:144;height:36;radius:7;property bool chosen:page===index+1
      color:chosen?"#362c49":hit.containsMouse?"#282933":"transparent"
      Glyph{x:10;anchors.verticalCenter:parent.verticalCenter;width:18;kind:modelData[1];ink:chosen?violet:muted}
-     L{x:37;height:39;text:modelData[0];font.pixelSize:13;color:chosen?violet:"#d4d5de";font.bold:chosen}
+     L{x:37;height:36;text:modelData[0];font.pixelSize:13;color:chosen?violet:"#d4d5de";font.bold:chosen}
      MouseArea{id:hit;anchors.fill:parent;hoverEnabled:true;onClicked:go(index+1)}
     }
    }
@@ -104,7 +105,7 @@ Rectangle {
    }
    Row{spacing:18;L{text:"Workspace tools";font.bold:true;font.pixelSize:19}Sub{height:24;text:"Open a tool without selecting a vehicle first."}}
    Flow{spacing:12;width:parent.width
-    Repeater{model:[["Frame monitor","Inspect live frames, bytes and bits.","list",2],["Manage connections","WiCAN Pro, USB, SocketCAN or replay.","plug",2],["Trigger coach","Run a guided experiment.","pulse",5],["Log details","Set up a capture profile.","file",4],["All recordings","Browse your saved captures.","folder",6]]
+    Repeater{model:[["Frame monitor","Inspect live frames, bytes and bits.","list",2],["Manage connections","WiCAN Pro, USB, SocketCAN or replay.","plug",2],["Trigger coach","Run a guided experiment.","pulse",5],["Log details","Set up a capture profile.","file",4],["All recordings","Browse your saved captures.","folder",6],["Simulator","Send synthetic CAN frames on a bench.","car",11]]
      delegate:Card{required property var modelData;required property int index
       width:(start.width-(index<2?12:24))/(index<2?2:3);height:Math.min(116,Math.max(82,start.height*.15));color:touch.containsMouse?"#2b2938":"#212229";border.color:touch.containsMouse?violet:"#33343f"
       Glyph{x:17;y:11;kind:modelData[2];width:20}

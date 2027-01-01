@@ -1,5 +1,6 @@
 # CANlab 0.5.1 - global search, bit transition tracker, initial receive-only SocketCAN and candump writer
 from hunt import Hunt
+from simulator import Simulator
 from links import stream,replay
 import math, time, socket, struct, pathlib, threading, collections
 
@@ -31,6 +32,7 @@ class Engine:
         self.reset()
 
     def reset(self):
+        self.sim = Simulator(self)
         self.recent=collections.deque(maxlen=5)
         self.workers=[]
         self.pause=threading.Event()
@@ -49,6 +51,7 @@ class Engine:
         self.stop = threading.Event()
 
     def close(self):
+        self.sim.stop()
         self.stop.set()
         for worker in self.workers:
             worker.join()
@@ -95,17 +98,20 @@ class Engine:
             if cfg[0]=='Kvaser Mac':
                 from mac_adapter import receive
                 receive(cfg,self.stop,lambda *args:emit(ch,*args),
-                        lambda:self.states.update({ch:'Listening'}))
+                        lambda:self.states.update({ch:'Listening'}),self.sim,ch)
                 return
             if cfg[0] in ('SocketCAN','Demo'):
-                self.loop(cfg[1],lambda *args:emit(ch,*args))
+                self.loop(cfg[1],lambda *args:emit(ch,*args),ch)
             else:
-                stream(cfg,self.stop,lambda *args:emit(ch,*args))
+                stream(cfg,self.stop,lambda *args:emit(ch,*args),self.sim,ch)
         except Exception as exc:
             self.states[ch]='Error: '+str(exc)
             self.error=ch+' • '+str(exc)
 
-    def loop(self,name,emit):
+        finally:
+            self.sim.detach(ch)
+
+    def loop(self,name,emit,ch):
         try:
             if name == 'Demo':
                 while not self.stop.wait(.05):
@@ -117,10 +123,23 @@ class Engine:
             with socket.socket(socket.AF_CAN,socket.SOCK_RAW,socket.CAN_RAW) as s:
                 s.setsockopt(socket.SOL_CAN_RAW,socket.CAN_RAW_FD_FRAMES,1)
                 s.settimeout(.2)
+                if hasattr(socket, 'CAN_RAW_ERR_FILTER'):
+                    s.setsockopt(socket.SOL_CAN_RAW, socket.CAN_RAW_ERR_FILTER,
+                                 struct.pack('=I', 0x40))
                 s.bind((name,))
+                def transmit(frame):
+                    ident = frame.id | (0x80000000 if frame.extended else 0)
+                    raw = struct.pack('=IB3x8s', ident, frame.length, bytes(frame.data))
+                    if s.send(raw, socket.MSG_DONTWAIT) != len(raw):
+                        raise IOError('Incomplete SocketCAN write')
+                self.sim.attach(ch, transmit)
+                self.states[ch] = 'Listening'
                 while not self.stop.is_set():
                     try:
-                        emit(*parse(s.recv(72)))
+                        raw = s.recv(72)
+                        if struct.unpack_from('=I', raw)[0] & 0x20000000:
+                            raise IOError('SocketCAN bus off')
+                        emit(*parse(raw))
                     except socket.timeout:
                         continue
         except Exception as e:

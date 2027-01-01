@@ -1,0 +1,259 @@
+VERSION "generic_ice/1.1.0"
+
+NS_ :
+    BA_DEF_
+    BA_
+    BA_DEF_DEF_
+    VAL_
+
+BS_:
+
+BU_: ECM TCM ABS SAS BCM IPC BMS HVAC GWM TPMS Tester
+
+BO_ 256 EngineFast: 8 ECM
+ SG_ rpm : 0|16@1+ (0.25,0) [0|12000] "rpm" IPC,TCM
+ SG_ throttle_pct : 16|8@1+ (0.5,0) [0|100] "%" IPC
+ SG_ engine_load_pct : 24|8@1+ (0.5,0) [0|100] "%" IPC
+ SG_ accelerator_pct : 32|8@1+ (0.5,0) [0|100] "%" IPC
+ SG_ Counter : 48|4@1+ (1,0) [0|15] "" IPC
+ SG_ Checksum : 56|8@1+ (1,0) [0|255] "" IPC
+
+BO_ 272 ChassisSpeed: 8 ABS
+ SG_ speed_kmh : 7|16@0+ (0.01,0) [0|255] "km/h" IPC,TCM
+ SG_ parking_brake : 16|1@1+ (1,0) [0|1] "" IPC
+ SG_ abs_warning : 17|1@1+ (1,0) [0|1] "" IPC
+ SG_ traction_warning : 18|1@1+ (1,0) [0|1] "" IPC
+
+BO_ 273 SteeringAngle: 8 SAS
+ SG_ steering_deg : 7|16@0- (0.1,0) [-720|720] "deg" ABS,IPC
+
+BO_ 288 Transmission: 8 TCM
+ SG_ gear : 0|4@1+ (1,0) [0|9] "" ECM,IPC
+
+BO_ 304 EngineSensors: 8 ECM
+ SG_ coolant_c : 0|8@1+ (1,-40) [-40|215] "degC" IPC
+ SG_ oil_temp_c : 8|8@1+ (1,-40) [-40|215] "degC" IPC
+ SG_ oil_pressure_kpa : 16|16@1+ (0.1,0) [0|1200] "kPa" IPC
+ SG_ mil : 32|1@1+ (1,0) [0|1] "" IPC
+
+BO_ 305 FuelLevel: 8 ECM
+ SG_ fuel_pct : 0|16@1+ (0.01,0) [0|100] "%" IPC
+
+BO_ 512 BodyLights: 8 BCM
+ SG_ light_switch : 0|2@1+ (1,0) [0|3] "" IPC
+ SG_ parking_lights : 2|1@1+ (1,0) [0|1] "" IPC
+ SG_ low_beam : 3|1@1+ (1,0) [0|1] "" IPC
+ SG_ high_beam : 4|1@1+ (1,0) [0|1] "" IPC
+ SG_ fog_lights : 5|1@1+ (1,0) [0|1] "" IPC
+ SG_ left_turn : 6|1@1+ (1,0) [0|1] "" IPC
+ SG_ right_turn : 7|1@1+ (1,0) [0|1] "" IPC
+ SG_ hazards : 8|1@1+ (1,0) [0|1] "" IPC
+ SG_ brake_lights : 9|1@1+ (1,0) [0|1] "" IPC
+ SG_ reverse_lights : 10|1@1+ (1,0) [0|1] "" IPC
+
+BO_ 513 BodyAccess: 8 BCM
+ SG_ ignition : 0|2@1+ (1,0) [0|3] "" IPC
+ SG_ driver_door : 2|1@1+ (1,0) [0|1] "" IPC
+
+BO_ 2566865648 Electrical: 8 BMS
+ SG_ Page M : 0|2@1+ (1,0) [0|1] "" IPC
+ SG_ battery_v m0 : 8|16@1+ (0.001,0) [0|24] "V" IPC
+ SG_ ignition m1 : 8|2@1+ (1,0) [0|3] "" IPC
+
+BO_ 274 WheelSpeeds: 8 ABS
+ SG_ wheel_fl_kmh : 0|16@1+ (0.02,0) [0|300.00] "km/h" Tester
+ SG_ wheel_fr_kmh : 16|16@1+ (0.02,0) [0|300.00] "km/h" Tester
+ SG_ wheel_rl_kmh : 32|16@1+ (0.02,0) [0|300.00] "km/h" Tester
+ SG_ wheel_rr_kmh : 48|16@1+ (0.02,0) [0|300.00] "km/h" Tester
+
+BO_ 275 ChassisMotion: 8 ABS
+ SG_ longitudinal_m_s2 : 0|16@1+ (0.1,-20) [-20|20.0] "m/s2" Tester
+ SG_ lateral_m_s2 : 16|16@1+ (0.1,-20) [-20|20.0] "m/s2" Tester
+ SG_ yaw_deg_s : 32|16@1+ (0.1,-180) [-180|180.0] "deg/s" Tester
+ SG_ brake_pct : 48|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ brake_switch : 56|1@1+ (1,0) [0|1] "" Tester
+ SG_ abs_active : 57|1@1+ (1,0) [0|1] "" Tester
+ SG_ traction_active : 58|1@1+ (1,0) [0|1] "" Tester
+ SG_ stability_active : 59|1@1+ (1,0) [0|1] "" Tester
+
+BO_ 276 BrakeSteering: 8 SAS
+ SG_ steering_rate_deg_s : 0|16@1+ (0.1,-1500) [-1500|1500.0] "deg/s" Tester
+ SG_ brake_pressure_bar : 16|8@1+ (1,0) [0|200] "bar" Tester
+
+BO_ 289 TransmissionDetail: 8 TCM
+ SG_ transmission_range : 0|3@1+ (1,0) [0|4] "" Tester
+ SG_ transmission_c : 3|8@1+ (1,-40) [-40|215] "degC" Tester
+ SG_ requested_torque_nm : 11|16@1+ (1,-600) [-600|800] "Nm" Tester
+ SG_ actual_torque_nm : 27|16@1+ (1,-600) [-600|800] "Nm" Tester
+
+BO_ 306 AirModel: 8 ECM
+ SG_ ambient_c : 0|8@1+ (1,-40) [-40|100] "degC" Tester
+ SG_ intake_c : 8|8@1+ (1,-40) [-40|215] "degC" Tester
+ SG_ map_kpa : 16|8@1+ (1,0) [0|255] "kPa" Tester
+ SG_ barometric_kpa : 24|8@1+ (1,0) [0|255] "kPa" Tester
+ SG_ maf_g_s : 32|16@1+ (0.1,0) [0|650.0] "g/s" Tester
+ SG_ absolute_load_pct : 48|16@1+ (0.5,0) [0|500.0] "%" Tester
+
+BO_ 307 FuelSystem: 8 ECM
+ SG_ fuel_pressure_kpa : 0|16@1+ (1,0) [0|765] "kPa" Tester
+ SG_ fuel_rate_lph : 16|16@1+ (0.1,0) [0|200.0] "L/h" Tester
+ SG_ ethanol_pct : 32|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ stft_b1_pct : 40|8@1+ (0.78125,-100) [-100|99.21875] "%" Tester
+ SG_ ltft_b1_pct : 48|8@1+ (0.78125,-100) [-100|99.21875] "%" Tester
+ SG_ timing_deg : 56|8@1+ (0.5,-64) [-64|63.5] "deg" Tester
+
+BO_ 308 Exhaust: 8 ECM
+ SG_ oxygen_b1s1_v : 0|8@1+ (0.005,0) [0|1.275] "V" Tester
+ SG_ oxygen_b1s2_v : 8|8@1+ (0.005,0) [0|1.275] "V" Tester
+ SG_ lambda : 16|16@1+ (0.001,0) [0|2.000] "" Tester
+ SG_ catalyst_b1s1_c : 32|16@1+ (1,-40) [-40|1200] "degC" Tester
+ SG_ catalyst_b1s2_c : 48|16@1+ (1,-40) [-40|1200] "degC" Tester
+
+BO_ 309 EngineRuntime: 8 ECM
+ SG_ engine_runtime_s : 0|16@1+ (1,0) [0|65535] "s" Tester
+ SG_ distance_since_clear_km : 16|16@1+ (1,0) [0|65535] "km" Tester
+ SG_ distance_with_mil_km : 32|16@1+ (1,0) [0|65535] "km" Tester
+
+BO_ 514 ExteriorAux: 8 BCM
+ SG_ auto_headlights : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ flash_to_pass : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ rear_fog : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ daytime_running : 3|1@1+ (1,0) [0|1] "" Tester
+ SG_ trailer_connected : 4|1@1+ (1,0) [0|1] "" Tester
+ SG_ ambient_light_pct : 5|8@1+ (0.5,0) [0|100.0] "%" Tester
+
+BO_ 515 InteriorLights: 8 BCM
+ SG_ dome_lights : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ footwell_lights : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ dash_illumination : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ instrument_dimmer_pct : 3|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ ambient_brightness_pct : 11|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ ambient_red : 19|8@1+ (1,0) [0|255] "" Tester
+ SG_ ambient_green : 27|8@1+ (1,0) [0|255] "" Tester
+ SG_ ambient_blue : 35|8@1+ (1,0) [0|255] "" Tester
+
+BO_ 516 DoorsAndLocks: 8 BCM
+ SG_ passenger_door : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ rear_left_door : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ rear_right_door : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ hood_open : 3|1@1+ (1,0) [0|1] "" Tester
+ SG_ trunk_open : 4|1@1+ (1,0) [0|1] "" Tester
+ SG_ central_locked : 5|1@1+ (1,0) [0|1] "" Tester
+ SG_ lock_fl : 6|1@1+ (1,0) [0|1] "" Tester
+ SG_ lock_fr : 7|1@1+ (1,0) [0|1] "" Tester
+ SG_ lock_rl : 8|1@1+ (1,0) [0|1] "" Tester
+ SG_ lock_rr : 9|1@1+ (1,0) [0|1] "" Tester
+ SG_ horn : 10|1@1+ (1,0) [0|1] "" Tester
+ SG_ washer : 11|1@1+ (1,0) [0|1] "" Tester
+ SG_ wipers : 12|2@1+ (1,0) [0|3] "" Tester
+
+BO_ 517 Windows: 8 BCM
+ SG_ window_fl_pct : 0|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ window_fr_pct : 8|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ window_rl_pct : 16|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ window_rr_pct : 24|8@1+ (0.5,0) [0|100.0] "%" Tester
+ SG_ window_fl_motion : 32|2@1+ (1,0) [0|2] "" Tester
+ SG_ window_fr_motion : 34|2@1+ (1,0) [0|2] "" Tester
+ SG_ window_rl_motion : 36|2@1+ (1,0) [0|2] "" Tester
+ SG_ window_rr_motion : 38|2@1+ (1,0) [0|2] "" Tester
+
+BO_ 518 Occupancy: 8 BCM
+ SG_ belt_fl : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ belt_fr : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ belt_rl : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ belt_rr : 3|1@1+ (1,0) [0|1] "" Tester
+ SG_ occupied_fl : 4|1@1+ (1,0) [0|1] "" Tester
+ SG_ occupied_fr : 5|1@1+ (1,0) [0|1] "" Tester
+ SG_ occupied_rl : 6|1@1+ (1,0) [0|1] "" Tester
+ SG_ occupied_rr : 7|1@1+ (1,0) [0|1] "" Tester
+
+BO_ 519 Mirrors: 8 BCM
+ SG_ mirror_left_x : 0|8@1+ (1,-100) [-100|100] "" Tester
+ SG_ mirror_left_y : 8|8@1+ (1,-100) [-100|100] "" Tester
+ SG_ mirror_right_x : 16|8@1+ (1,-100) [-100|100] "" Tester
+ SG_ mirror_right_y : 24|8@1+ (1,-100) [-100|100] "" Tester
+
+BO_ 528 Climate: 8 HVAC
+ SG_ hvac_power : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ ac_requested : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ ac_compressor : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ recirculate : 3|1@1+ (1,0) [0|1] "" Tester
+ SG_ defrost : 4|1@1+ (1,0) [0|1] "" Tester
+ SG_ rear_defrost : 5|1@1+ (1,0) [0|1] "" Tester
+ SG_ vent : 6|2@1+ (1,0) [0|3] "" Tester
+ SG_ blower : 8|3@1+ (1,0) [0|7] "" Tester
+ SG_ driver_set_c : 11|5@1+ (1,16) [16|32] "degC" Tester
+ SG_ passenger_set_c : 16|5@1+ (1,16) [16|32] "degC" Tester
+ SG_ cabin_c : 21|7@1+ (1,-40) [-40|80] "degC" Tester
+
+BO_ 529 SeatClimate: 8 HVAC
+ SG_ seat_heat_fl : 0|2@1+ (1,0) [0|3] "" Tester
+ SG_ seat_heat_fr : 2|2@1+ (1,0) [0|3] "" Tester
+ SG_ seat_vent_fl : 4|2@1+ (1,0) [0|3] "" Tester
+ SG_ seat_vent_fr : 6|2@1+ (1,0) [0|3] "" Tester
+
+BO_ 544 WheelPressure: 8 TPMS
+ SG_ tire_fl_kpa : 0|16@1+ (1,0) [0|500] "kPa" Tester
+ SG_ tire_fr_kpa : 16|16@1+ (1,0) [0|500] "kPa" Tester
+ SG_ tire_rl_kpa : 32|16@1+ (1,0) [0|500] "kPa" Tester
+ SG_ tire_rr_kpa : 48|16@1+ (1,0) [0|500] "kPa" Tester
+
+BO_ 560 NetworkStatus: 8 GWM
+ SG_ key_present : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ retained_accessory : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ vehicle_awake : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ powertrain_awake : 3|1@1+ (1,0) [0|1] "" Tester
+
+BO_ 561 ChargeStatus: 8 BMS
+ SG_ engine_running : 0|1@1+ (1,0) [0|1] "" Tester
+ SG_ cranking : 1|1@1+ (1,0) [0|1] "" Tester
+ SG_ charging : 2|1@1+ (1,0) [0|1] "" Tester
+ SG_ alternator_v : 3|16@1+ (0.005,0) [0|24.000] "V" Tester
+ SG_ battery_soc_pct : 19|8@1+ (0.5,0) [0|100.0] "%" Tester
+
+BO_ 576 Distance: 8 IPC
+ SG_ odometer_km : 0|24@1+ (0.1,0) [0|999999.0] "km" Tester
+ SG_ trip_km : 24|24@1+ (0.01,0) [0|9999.00] "km" Tester
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 1 65535;
+BA_DEF_DEF_ "GenMsgCycleTime" 100;
+BA_ "GenMsgCycleTime" BO_ 256 10;
+BA_ "GenMsgCycleTime" BO_ 272 20;
+BA_ "GenMsgCycleTime" BO_ 273 10;
+BA_ "GenMsgCycleTime" BO_ 288 50;
+BA_ "GenMsgCycleTime" BO_ 304 200;
+BA_ "GenMsgCycleTime" BO_ 305 1000;
+BA_ "GenMsgCycleTime" BO_ 512 100;
+BA_ "GenMsgCycleTime" BO_ 513 100;
+BA_ "GenMsgCycleTime" BO_ 2566865648 250;
+BA_ "GenMsgCycleTime" BO_ 274 10;
+BA_ "GenMsgCycleTime" BO_ 275 20;
+BA_ "GenMsgCycleTime" BO_ 276 20;
+BA_ "GenMsgCycleTime" BO_ 289 100;
+BA_ "GenMsgCycleTime" BO_ 306 100;
+BA_ "GenMsgCycleTime" BO_ 307 100;
+BA_ "GenMsgCycleTime" BO_ 308 200;
+BA_ "GenMsgCycleTime" BO_ 309 1000;
+BA_ "GenMsgCycleTime" BO_ 514 100;
+BA_ "GenMsgCycleTime" BO_ 515 100;
+BA_ "GenMsgCycleTime" BO_ 516 100;
+BA_ "GenMsgCycleTime" BO_ 517 100;
+BA_ "GenMsgCycleTime" BO_ 518 200;
+BA_ "GenMsgCycleTime" BO_ 519 200;
+BA_ "GenMsgCycleTime" BO_ 528 100;
+BA_ "GenMsgCycleTime" BO_ 529 200;
+BA_ "GenMsgCycleTime" BO_ 544 500;
+BA_ "GenMsgCycleTime" BO_ 560 100;
+BA_ "GenMsgCycleTime" BO_ 561 200;
+BA_ "GenMsgCycleTime" BO_ 576 500;
+VAL_ 288 gear 0 "Park" 1 "Reverse" 2 "Neutral" 3 "Drive" 4 "First" 5 "Second" 6 "Third" 7 "Fourth" 8 "Fifth" 9 "Sixth" ;
+VAL_ 512 light_switch 0 "Off" 1 "Auto" 2 "Park" 3 "On" ;
+VAL_ 513 ignition 0 "Off" 1 "Accessory" 2 "Run" 3 "Start" ;
+VAL_ 2566865648 Page 0 "Voltage" 1 "Ignition" ;
+VAL_ 289 transmission_range 0 "Park" 1 "Reverse" 2 "Neutral" 3 "Drive" 4 "Low" ;
+VAL_ 516 wipers 0 "Off" 1 "Intermittent" 2 "Low" 3 "High" ;
+VAL_ 517 window_fl_motion 0 "Stopped" 1 "Opening" 2 "Closing" ;
+VAL_ 517 window_fr_motion 0 "Stopped" 1 "Opening" 2 "Closing" ;
+VAL_ 517 window_rl_motion 0 "Stopped" 1 "Opening" 2 "Closing" ;
+VAL_ 517 window_rr_motion 0 "Stopped" 1 "Opening" 2 "Closing" ;
+VAL_ 528 vent 0 "Face" 1 "Floor" 2 "Blend" 3 "Defrost" ;

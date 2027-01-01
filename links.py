@@ -34,7 +34,7 @@ def gmlan(line):
     if len(raw)>=8 and len(raw)%2==0:
         return frame(raw[:8],raw[8:])
 
-def monitor(read,write,stop,emit,elm=False,init=False):
+def monitor(read,write,stop,emit,elm=False,init=False,sim=None,channel=None):
     buf=b''
     if elm:
         for command in ('ATE0','ATH1','VTSET_CAN E,01,0F,SW_CAN,3','ATCRA','ATCAF0'):
@@ -52,6 +52,9 @@ def monitor(read,write,stop,emit,elm=False,init=False):
         write(b'ATMA\r')
     elif init:
         write(b'O\r')
+    if sim and not elm:
+        from simulator import slcan_writer
+        sim.attach(channel, slcan_writer(write))
     try:
         while not stop.is_set():
             buf+=read()
@@ -66,15 +69,17 @@ def monitor(read,write,stop,emit,elm=False,init=False):
                 if item:
                     emit(*item)
     finally:
+        if sim:
+            sim.detach(channel)
         if elm or init:
             write(b' ' if elm else b'C\r')
 
-def stream(config,stop,emit):
+def stream(config,stop,emit,sim=None,channel=None):
     kind,address,port=config
     if kind=='USB SLCAN':
         import serial
-        with serial.Serial(address,int(port),timeout=.15) as link:
-            monitor(lambda:link.read(min(4096,link.in_waiting or 1)),link.write,stop,emit)
+        with serial.Serial(address,int(port),timeout=.15,write_timeout=.1) as link:
+            monitor(lambda:link.read(min(4096,link.in_waiting or 1)),link.write,stop,emit,sim=sim,channel=channel)
         return
     with socket.create_connection((address,int(port)),timeout=3) as link:
         link.settimeout(.2)
@@ -86,7 +91,7 @@ def stream(config,stop,emit):
             if not data:
                 raise ConnectionError('TCP disconnected')
             return data
-        monitor(read,link.sendall,stop,emit,kind=='WiCAN GMLAN',kind=='WiCAN Pro')
+        monitor(read,link.sendall,stop,emit,kind=='WiCAN GMLAN',kind=='WiCAN Pro',sim,channel)
 
 def replay(path,speed,stop,pause,emit):
     names={}

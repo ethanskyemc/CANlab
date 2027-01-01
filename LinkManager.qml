@@ -71,7 +71,7 @@ Popup {
    Selector{id:speed;visible:ch.replay;width:85;model:["0.25","0.5","1","2","4"];currentIndex:2}
    LabelText{height:44;visible:ch.replay;text:"×"}
   }
-  LabelText{width:linkPopup.availableWidth;wrapMode:Text.Wrap;color:"#b9b6cb";text:ch.kv?(linkPopup.info.error||"MacCAN  •  Classical CAN  •  Listen only  •  Bitrate in bit/s"):ch.network?(ch.kind==="WiCAN Pro"?"Raw CAN • Enable CAN bus → TCP SLCAN in WiCAN. Set bitrate and silent mode on the device.":"Experimental pin 1 • OBD chip TCP. Disable AutoPID first. Adapter settings change during monitoring."):ch.usb?"ESP32 • Start streaming SLCAN on the device first. Configure CAN bitrate in firmware.":ch.replay?"Local playback only. Both channels come from the file.":ch.kind==="SocketCAN"?"Linux • Select a preconfigured interface, including Kvaser or a single-wire adapter.":ch.kind==="Demo"?"Simulated traffic.":"Optional second input"}
+  LabelText{width:linkPopup.availableWidth;wrapMode:Text.Wrap;color:"#b9b6cb";text:ch.kv?(linkPopup.info.error||"MacCAN  •  Classical CAN  •  Listen only until simulation starts  •  Bitrate in bit/s"):ch.network?(ch.kind==="WiCAN Pro"?"Raw CAN • Enable CAN bus → TCP SLCAN in WiCAN. Set bitrate and silent mode on the device.":"Experimental pin 1 • OBD chip TCP. Disable AutoPID first. Adapter settings change during monitoring."):ch.usb?"ESP32 • Start streaming SLCAN on the device first. Configure CAN bitrate in firmware.":ch.replay?"Local playback only. Both channels come from the file.":ch.kind==="SocketCAN"?"Linux • Select a preconfigured interface, including Kvaser or a single-wire adapter.":ch.kind==="Demo"?"Simulated traffic.":"Optional second input"}
  }
  Column{width:parent.width;spacing:16
   LabelText{text:"Connections";font.pixelSize:25;font.bold:true}

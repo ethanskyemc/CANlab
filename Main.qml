@@ -15,6 +15,9 @@ ApplicationWindow {
  property int col: 1
  property string note: ""
  property string active: "Demo"
+ property var simulation: api.simulator()
+ function stopTx(){api.stopSimulator(); simulation=api.simulator()}
+ Timer{interval:100;running:true;repeat:true;onTriggered:win.simulation=api.simulator()}
  property color purple: "#bb95ff"
  component Txt: Text { color: "#e9e8f5"; font.pixelSize: 16; verticalAlignment: Text.AlignVCenter }
  component Btn: Button {
@@ -33,12 +36,13 @@ ApplicationWindow {
  function openDatabase(){database.open()}
  // Keep the window open until an unsaved DBC draft is saved or discarded.
  onClosing:close=>{
+  win.stopTx()
   if(!dbc.unsaved())return
   close.accepted=false
   studio.stopRun();desk.go(9);database.confirmQuit()
  }
  property string projectName:work.inventory.current||"Default"
- function manager(){if(!snap.rec)connections.open()}
+ function manager(){if(!snap.rec&&!simulation.active)connections.open()}
  function connected(kind){
   frozen=false;active=kind;selected="";col=0;note="";plotMode="Byte"
   channelBox.currentIndex=0;desk.resetRates();refreshView()
@@ -199,7 +203,8 @@ ApplicationWindow {
   Txt{width:parent.width;elide:Text.ElideRight;text:snap.decoded||"Tap a bit for its flip count. Set baseline resets counts for the selected ID."}
  }
  DbcPage{id:database;visible:desk.page===9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
- Workbench{id:work;visible:desk.page>=8&&desk.page!==9;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}
+ Workbench{id:work;visible:desk.page===8||desk.page===10;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;page:desk.page;host:win;studio:studio}
+ SimulatorPage{visible:desk.page===11;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;host:win}
  Capture { id:studio;x:desk.side;y:60;width:viewport.width-x;height:viewport.height-y;visible:false;host:win }
 }
 }

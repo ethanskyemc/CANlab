@@ -1,0 +1,144 @@
+{
+  "id": "generic_ice",
+  "name": "Generic ICE",
+  "version": "1.1.0",
+  "confidence": "Synthetic",
+  "channels": {
+    "1": {
+      "name": "Powertrain and OBD-II",
+      "bitrate": 500000
+    },
+    "2": {
+      "name": "Body and electrical",
+      "bitrate": 125000
+    }
+  },
+  "messages": {
+    "EngineFast": {
+      "channel": 1,
+      "phase_ms": 0,
+      "checksum": "sum8"
+    },
+    "ChassisSpeed": {
+      "channel": 1,
+      "phase_ms": 2
+    },
+    "SteeringAngle": {
+      "channel": 1,
+      "phase_ms": 4
+    },
+    "Transmission": {
+      "channel": 1,
+      "phase_ms": 6
+    },
+    "EngineSensors": {
+      "channel": 1,
+      "phase_ms": 8
+    },
+    "FuelLevel": {
+      "channel": 1,
+      "phase_ms": 17
+    },
+    "BodyLights": {
+      "channel": 2,
+      "phase_ms": 0
+    },
+    "BodyAccess": {
+      "channel": 2,
+      "phase_ms": 10
+    },
+    "Electrical": {
+      "channel": 2,
+      "phase_ms": 20
+    },
+    "WheelSpeeds": {
+      "channel": 1,
+      "phase_ms": 1
+    },
+    "ChassisMotion": {
+      "channel": 1,
+      "phase_ms": 3
+    },
+    "BrakeSteering": {
+      "channel": 1,
+      "phase_ms": 5
+    },
+    "TransmissionDetail": {
+      "channel": 1,
+      "phase_ms": 9
+    },
+    "AirModel": {
+      "channel": 1,
+      "phase_ms": 19
+    },
+    "FuelSystem": {
+      "channel": 1,
+      "phase_ms": 29
+    },
+    "Exhaust": {
+      "channel": 1,
+      "phase_ms": 39
+    },
+    "EngineRuntime": {
+      "channel": 1,
+      "phase_ms": 49
+    },
+    "ExteriorAux": {
+      "channel": 2,
+      "phase_ms": 4
+    },
+    "InteriorLights": {
+      "channel": 2,
+      "phase_ms": 14
+    },
+    "DoorsAndLocks": {
+      "channel": 2,
+      "phase_ms": 24
+    },
+    "Windows": {
+      "channel": 2,
+      "phase_ms": 28
+    },
+    "Occupancy": {
+      "channel": 2,
+      "phase_ms": 32
+    },
+    "Mirrors": {
+      "channel": 2,
+      "phase_ms": 36
+    },
+    "Climate": {
+      "channel": 2,
+      "phase_ms": 40
+    },
+    "SeatClimate": {
+      "channel": 2,
+      "phase_ms": 44
+    },
+    "WheelPressure": {
+      "channel": 2,
+      "phase_ms": 48
+    },
+    "NetworkStatus": {
+      "channel": 2,
+      "phase_ms": 53
+    },
+    "ChargeStatus": {
+      "channel": 2,
+      "phase_ms": 57
+    },
+    "Distance": {
+      "channel": 2,
+      "phase_ms": 61
+    }
+  },
+  "diagnostics": {
+    "channel": 1,
+    "functional_id": "7DF",
+    "ecm_request_id": "7E0",
+    "ecm_response_id": "7E8",
+    "tcm_request_id": "7E1",
+    "tcm_response_id": "7E9",
+    "vin": "VLABENCH9S0000001"
+  }
+}
